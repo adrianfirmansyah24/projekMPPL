@@ -1,0 +1,22 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,600;0,700;0,800;1,600&family=Inter:wght@300;400;500;600;700&display=swap');
+
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    
+    --color-nura-blue: #1b5be8;
+    --color-nura-teal: #00a49a;
+    --color-nura-coral: #e8635a;
+    --color-nura-yellow: #f59e0b;
+    --color-nura-red: #e53e3e;
+    --color-nura-green: #22c55e;
+    
+    --color-nura-foreground: #1a2332;
+    --color-nura-muted: #f0f4f8;
+    --color-nura-muted-foreground: #5a6b7e;
+    --color-nura-accent: #e8f0fd;
+}
