@@ -21,7 +21,12 @@ import {
   Utensils,
   Settings,
   Sparkles,
-  Brain
+  Brain,
+  Menu,
+  Plus,
+  MessageSquare,
+  Trash2,
+  X
 } from 'lucide-react';
 
 // Page component imports (Desktop views)
@@ -49,25 +54,94 @@ function useIsDesktop() {
 }
 
 // ============================================
-// NURA AI CHATBOT WIDGET
+// NURA AI CHATBOT WIDGET WITH HISTORY & NEW CHAT
 // ============================================
 function ChatbotWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    { sender: 'bot', text: 'Halo! Saya NURA Assistant AI. Ada yang bisa saya bantu terkait rhesus, stunting anak, anemia balita, imunisasi, atau MPASI?' }
-  ]);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const DEFAULT_WELCOME = [
+    { sender: 'bot', text: 'Halo! Saya NURA Assistant AI. Ada yang bisa saya bantu terkait fitur aplikasi NURA, stunting, gizi, atau tumbuh kembang anak?' }
+  ];
+
+  // Sessions stored in localStorage
+  const [sessions, setSessions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nura_chat_sessions');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  const [currentSessionId, setCurrentSessionId] = useState(() => 'sess_' + Date.now());
+  const [messages, setMessages] = useState(DEFAULT_WELCOME);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const chatEndRef = useRef(null);
 
+  // Sync current messages to sessions state and localStorage
   useEffect(() => {
-    if (chatEndRef.current) {
+    if (messages.length <= 1) return;
+    const userMsgs = messages.filter(m => m.sender === 'user');
+    if (userMsgs.length === 0) return;
+
+    const firstMsg = userMsgs[0].text;
+    const title = firstMsg.length > 25 ? firstMsg.substring(0, 25) + '...' : firstMsg;
+    const now = new Date();
+    const dateStr = `${now.getDate()} ${now.toLocaleString('id-ID', { month: 'short' })} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    setSessions(prev => {
+      const existingIdx = prev.findIndex(s => s.id === currentSessionId);
+      let updated;
+      if (existingIdx >= 0) {
+        updated = [...prev];
+        updated[existingIdx] = { ...updated[existingIdx], title, dateStr, messages };
+      } else {
+        updated = [{ id: currentSessionId, title, dateStr, messages }, ...prev];
+      }
+      try {
+        localStorage.setItem('nura_chat_sessions', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  }, [messages, currentSessionId]);
+
+  useEffect(() => {
+    if (chatEndRef.current && !showHistory) {
       chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages]);
+  }, [messages, loading, showHistory]);
+
+  const handleNewChat = () => {
+    const newId = 'sess_' + Date.now();
+    setCurrentSessionId(newId);
+    setMessages(DEFAULT_WELCOME);
+    setShowHistory(false);
+  };
+
+  const handleSelectSession = (session) => {
+    setCurrentSessionId(session.id);
+    setMessages(session.messages);
+    setShowHistory(false);
+  };
+
+  const handleDeleteSession = (sessionId, e) => {
+    e.stopPropagation();
+    setSessions(prev => {
+      const filtered = prev.filter(s => s.id !== sessionId);
+      try {
+        localStorage.setItem('nura_chat_sessions', JSON.stringify(filtered));
+      } catch (err) {}
+      return filtered;
+    });
+    if (currentSessionId === sessionId) {
+      handleNewChat();
+    }
+  };
 
   const handleSend = () => {
-    if (!input.trim()) return;
+    if (!input.trim() || loading) return;
     const userMsg = { sender: 'user', text: input };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
@@ -80,57 +154,152 @@ function ChatbotWidget() {
       }))
     };
 
-    api('/chat', { method: 'POST', body: JSON.stringify(body) }).then(res => {
-      setMessages(prev => [...prev, { sender: 'bot', text: res.output }]);
-      setLoading(false);
-    });
+    api('/chat', { method: 'POST', body: JSON.stringify(body) })
+      .then(res => {
+        setMessages(prev => [...prev, { sender: 'bot', text: res.output }]);
+        setLoading(false);
+      })
+      .catch(() => {
+        setMessages(prev => [...prev, { sender: 'bot', text: 'Maaf, terjadi kesalahan koneksi. Silakan coba lagi.' }]);
+        setLoading(false);
+      });
   };
 
   return (
     <div className="fixed bottom-6 right-6 z-50">
       {isOpen ? (
-        <div className="w-80 md:w-96 h-[480px] bg-white border border-nura-foreground/15 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden animate-scaleIn text-nura-foreground font-sans">
+        <div className="w-80 md:w-96 h-[520px] bg-white border border-nura-foreground/15 rounded-2xl shadow-2xl flex flex-col justify-between overflow-hidden animate-scaleIn text-nura-foreground font-sans relative">
+          
           {/* Header */}
-          <div className="p-4 bg-gradient-to-r from-nura-blue to-nura-blue/90 border-b border-nura-blue/20 flex items-center justify-between text-white">
+          <div className="p-3 bg-gradient-to-r from-nura-blue to-nura-blue/90 border-b border-nura-blue/20 flex items-center justify-between text-white select-none">
             <div className="flex items-center gap-2">
+              <button 
+                onClick={() => setShowHistory(prev => !prev)}
+                title="Riwayat Chat"
+                className="p-1.5 hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center text-white"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
               <span className="w-2.5 h-2.5 rounded-full bg-nura-teal animate-pulse"></span>
               <h4 className="text-xs font-bold uppercase tracking-wider">NURA Assistant AI</h4>
             </div>
-            <button onClick={() => setIsOpen(false)} className="text-blue-150 hover:text-white text-xs">✕</button>
+            <div className="flex items-center gap-1">
+              <button 
+                onClick={handleNewChat}
+                title="Chat Baru"
+                className="px-2 py-1 bg-white/15 hover:bg-white/25 rounded-md text-[10px] font-bold flex items-center gap-1 text-white transition-colors"
+              >
+                <Plus className="w-3 h-3" /> Chat Baru
+              </button>
+              <button 
+                onClick={() => { setIsOpen(false); setShowHistory(false); }} 
+                className="p-1.5 hover:bg-white/10 rounded-lg text-blue-150 hover:text-white text-xs transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-nura-muted scrollbar-thin">
-            {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`p-3 rounded-xl text-xs max-w-[80%] leading-relaxed ${m.sender === 'user' ? 'bg-nura-blue text-white font-bold' : 'bg-white border border-nura-foreground/10 text-nura-foreground/90'}`}>
-                  {m.text}
-                </div>
+          {/* Chat History Panel (Overlay) */}
+          {showHistory ? (
+            <div className="flex-1 p-3 overflow-y-auto bg-slate-50 flex flex-col gap-2">
+              <div className="flex items-center justify-between px-1 py-1">
+                <span className="text-[11px] font-bold text-nura-foreground/70 uppercase tracking-wider">Riwayat Percakapan</span>
+                <button 
+                  onClick={handleNewChat} 
+                  className="text-xs text-nura-blue font-bold hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3 h-3" /> Baru
+                </button>
               </div>
-            ))}
-            {loading && (
-              <div className="flex justify-start">
-                <div className="p-3 rounded-xl bg-white border border-nura-foreground/10 flex gap-1 items-center">
-                  <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce"></span>
-                  <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce [animation-delay:0.2s]"></span>
-                  <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce [animation-delay:0.4s]"></span>
-                </div>
-              </div>
-            )}
-            <div ref={chatEndRef} />
-          </div>
 
-          {/* Footer */}
-          <div className="p-3 border-t border-nura-muted bg-white flex gap-2">
-            <input 
-              type="text" value={input} 
-              onChange={(e) => setInput(e.target.value)} 
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder="Tanyakan penanganan anemia..." 
-              className="flex-1 h-[40px] px-3 text-xs bg-nura-muted border border-nura-foreground/10 focus:border-nura-blue focus:bg-white focus:outline-none rounded-lg text-nura-foreground font-semibold" 
-            />
-            <button onClick={handleSend} className="px-4 bg-nura-blue hover:opacity-90 text-white font-bold rounded-lg text-xs transition-all">Kirim</button>
-          </div>
+              {sessions.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-nura-foreground/50 gap-2">
+                  <MessageSquare className="w-8 h-8 opacity-40" />
+                  <p className="text-xs font-medium">Belum ada riwayat chat.</p>
+                  <p className="text-[10px]">Mulai percakapan baru untuk menyimpan riwayat.</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {sessions.map(s => {
+                    const isActive = s.id === currentSessionId;
+                    return (
+                      <div 
+                        key={s.id}
+                        onClick={() => handleSelectSession(s)}
+                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-2 ${
+                          isActive 
+                            ? 'bg-nura-blue/10 border-nura-blue text-nura-blue font-bold shadow-sm' 
+                            : 'bg-white border-nura-foreground/10 hover:border-nura-blue/40 hover:bg-slate-100 text-nura-foreground/80'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <MessageSquare className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-nura-blue' : 'text-nura-foreground/40'}`} />
+                          <div className="truncate">
+                            <p className="text-xs truncate">{s.title || 'Chat Baru'}</p>
+                            <p className="text-[9px] text-nura-foreground/50">{s.dateStr}</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={(e) => handleDeleteSession(s.id, e)}
+                          title="Hapus Chat"
+                          className="p-1 hover:bg-red-50 text-nura-foreground/40 hover:text-red-500 rounded-md transition-colors flex-shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Chat Messages */
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-nura-muted scrollbar-thin">
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`p-3 rounded-xl text-xs max-w-[80%] leading-relaxed ${
+                    m.sender === 'user' 
+                      ? 'bg-nura-blue text-white font-semibold rounded-tr-none' 
+                      : 'bg-white border border-nura-foreground/10 text-nura-foreground/90 shadow-sm rounded-tl-none'
+                  }`}>
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {loading && (
+                <div className="flex justify-start">
+                  <div className="p-3 rounded-xl bg-white border border-nura-foreground/10 flex gap-1 items-center rounded-tl-none">
+                    <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce"></span>
+                    <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce [animation-delay:0.2s]"></span>
+                    <span className="w-1.5 h-1.5 bg-nura-blue rounded-full animate-bounce [animation-delay:0.4s]"></span>
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+          )}
+
+          {/* Footer (Always visible or when not in history) */}
+          {!showHistory && (
+            <div className="p-3 border-t border-nura-muted bg-white flex gap-2">
+              <input 
+                type="text" 
+                value={input} 
+                onChange={(e) => setInput(e.target.value)} 
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder="Tanyakan seputar fitur NURA atau stunting..." 
+                className="flex-1 h-[40px] px-3 text-xs bg-nura-muted border border-nura-foreground/10 focus:border-nura-blue focus:bg-white focus:outline-none rounded-lg text-nura-foreground font-semibold" 
+              />
+              <button 
+                onClick={handleSend} 
+                disabled={loading || !input.trim()}
+                className="px-4 bg-nura-blue hover:opacity-90 disabled:opacity-50 text-white font-bold rounded-lg text-xs transition-all"
+              >
+                Kirim
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <button 

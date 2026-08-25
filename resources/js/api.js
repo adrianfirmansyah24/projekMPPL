@@ -50,13 +50,15 @@ function getMockDataFor(endpoint, options) {
     ];
   }
 
-  // Pediatric clinics and Posyandu
+  // Pediatric clinics, Hospitals, and Posyandu
   if (endpoint.startsWith('/faskes')) {
     return [
-      { id: 1, nama: 'Puskesmas Sukajadi', tipe: 'Puskesmas', jarak: '1.2 km', phone: '022-2031122', alamat: 'Jl. Sukajadi No.12, Bandung', dokter: 'dr. Sarah Amanda (Sp.A / Dokter Umum)', layanan: 'Konsultasi Gizi, Imunisasi Anak, Distribusi TTD & Makanan Tambahan' },
-      { id: 2, nama: 'RSUD Dr. Hasan Sadikin', tipe: 'Rumah Sakit Rujukan', jarak: '2.5 km', phone: '022-2034953', alamat: 'Jl. Pasteur No.38, Bandung', dokter: 'Dr. dr. Budi Setiawan, Sp.A(K)', layanan: 'Klinik Tumbuh Kembang Anak, Terapi Gizi Buruk, Lab Darah Lengkap' },
-      { id: 3, nama: 'Posyandu Melati Indah V', tipe: 'Posyandu', jarak: '0.4 km', phone: '0812-9900-8811', alamat: 'Balai RW 05, Kel. Pasteur, Bandung', dokter: 'Bidan Ningsih Rahayu', layanan: 'Penimbangan Bulanan, Pengukuran Tinggi, Pemberian Vitamin A & Biskuit Balita' },
-      { id: 4, nama: 'Klinik Ibu & Anak Permata', tipe: 'Klinik Swasta', jarak: '3.1 km', phone: '022-2508899', alamat: 'Jl. Dago No.110, Bandung', dokter: 'dr. Jessica Wijaya, Sp.A', layanan: 'Konsultasi Pediatri, Vaksinasi Anak Mandiri, Screening Darah Bayi' }
+      { id: 1, nama: 'Puskesmas Sukajadi', tipe: 'Puskesmas', jarak: '1.2 km', lat: -6.8912, lng: 107.5984, phone: '022-2031122', alamat: 'Jl. Sukajadi No.12, Bandung', dokter: 'dr. Sarah Amanda (Sp.A / Dokter Umum)', layanan: 'Konsultasi Gizi, Imunisasi Anak, Distribusi TTD & Makanan Tambahan' },
+      { id: 2, nama: 'RSUD Dr. Hasan Sadikin', tipe: 'Rumah Sakit Rujukan', jarak: '2.5 km', lat: -6.8967, lng: 107.5991, phone: '022-2034953', alamat: 'Jl. Pasteur No.38, Bandung', dokter: 'Dr. dr. Budi Setiawan, Sp.A(K)', layanan: 'Klinik Tumbuh Kembang Anak, Terapi Gizi Buruk, Lab Darah Lengkap' },
+      { id: 3, nama: 'Posyandu Melati Indah V', tipe: 'Posyandu', jarak: '0.4 km', lat: -6.8995, lng: 107.6050, phone: '0812-9900-8811', alamat: 'Balai RW 05, Kel. Pasteur, Bandung', dokter: 'Bidan Ningsih Rahayu', layanan: 'Penimbangan Bulanan, Pengukuran Tinggi, Pemberian Vitamin A & Biskuit Balita' },
+      { id: 4, nama: 'Klinik Ibu & Anak Permata', tipe: 'Klinik Swasta', jarak: '3.1 km', lat: -6.8850, lng: 107.6140, phone: '022-2508899', alamat: 'Jl. Dago No.110, Bandung', dokter: 'dr. Jessica Wijaya, Sp.A', layanan: 'Konsultasi Pediatri, Vaksinasi Anak Mandiri, Screening Darah Bayi' },
+      { id: 5, nama: 'Puskesmas Pasirkaliki', tipe: 'Puskesmas', jarak: '1.8 km', lat: -6.9040, lng: 107.6010, phone: '022-4235889', alamat: 'Jl. Pasirkaliki No.188, Bandung', dokter: 'dr. Ratna Dewi', layanan: 'Poli Anak & KIA, Penanganan Balita Stunting, Imunisasi Rutin' },
+      { id: 6, nama: 'RS Advent Bandung', tipe: 'Rumah Sakit Rujukan', jarak: '4.2 km', lat: -6.8930, lng: 107.6045, phone: '022-2034386', alamat: 'Jl. Cihampelas No.161, Bandung', dokter: 'dr. Hendra Kurniawan, Sp.A', layanan: 'Instalasi Gawat Darurat (IGD) 24 Jam, NICU/PICU, Konsultasi Nutrisi' }
     ];
   }
 

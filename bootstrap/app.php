@@ -15,7 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         \App\Console\Commands\ImportStuntingData::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->validateCsrfTokens(except: [
+            'api/*',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

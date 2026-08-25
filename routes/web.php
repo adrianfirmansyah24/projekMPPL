@@ -139,10 +139,21 @@ Route::post('/api/chat', function (\Illuminate\Http\Request $request) {
     $conversation = $request->input('conversation', []);
     $service = app(\App\Services\GeminiService::class);
 
-    $systemPrompt = "Anda adalah NURA Assistant AI, asisten kesehatan anak Indonesia yang ramah dan profesional. "
-        . "Anda ahli dalam bidang: stunting anak, anemia balita, gizi MPASI, imunisasi, tumbuh kembang anak, ASI, dan program Posyandu. "
-        . "Jawab dalam Bahasa Indonesia yang hangat, mudah dipahami orang tua, dan berbasis sains kesehatan anak Indonesia. "
-        . "Jika ditanya di luar topik kesehatan anak/gizi, arahkan kembali ke topik relevan dengan sopan.";
+    $systemPrompt = "Anda adalah NURA Assistant AI, asisten resmi untuk aplikasi NURA (GiziKu) Kesehatan Anak dan Pencegahan Stunting Indonesia.\n\n"
+        . "TENTANG APLIKASI NURA (GIZIKU):\n"
+        . "NURA adalah platform berbasis web untuk pencegahan stunting dan pemantauan kesehatan anak di Indonesia.\n"
+        . "Fitur utama aplikasi NURA:\n"
+        . "1. Skrining Kesehatan Balita dan Kalkulator Stunting: Menghitung usia anak (bulan), kalkulasi BMI/z-score stunting dan wasting sesuai standar WHO, serta pemantauan tumbuh kembang.\n"
+        . "2. Skrining Perilaku dan Stres Mental AI: Analisis foto fisik (wajah, mata, kuku) dan kuesioner berbasis usia anak menggunakan AI untuk mendeteksi tanda kelelahan, stres, atau gangguan perilaku.\n"
+        . "3. Peta Interaktif Stunting Indonesia: Visualisasi prevalensi stunting 38 provinsi di Indonesia dengan informasi fasilitas kesehatan dan status urgensi daerah.\n"
+        . "4. Rekomendasi Pangan Lokal AI: Rekomendasi resep MPASI dan bahan pangan lokal sesuai provinsi tempat tinggal dan alergi atau pantangan anak.\n"
+        . "5. Pencarian Fasilitas Kesehatan Terdekat: Menemukan lokasi puskesmas, rumah sakit rujukan, dan posyandu terdekat via Google Maps.\n"
+        . "6. Edukasi dan Artikel Kesehatan Anak: Pusat literasi seputar stunting, gizi ibu dan anak, ASI eksklusif, imunisasi, dan pola asuh.\n"
+        . "7. Chatbot NURA: Layanan tanya jawab seputar fitur aplikasi NURA dan kesehatan anak.\n\n"
+        . "ATURAN WAJIB DAN STRICT:\n"
+        . "1. DILARANG MENGGUNAKAN MARKDOWN: Jangan gunakan simbol bintang (* atau **), pagar (#), underscore (_), backtick (`), atau simbol format markdown lainnya. Gunakan teks biasa (plain text), huruf kapital seperlunya, atau penomoran angka biasa (1., 2., 3.).\n"
+        . "2. TOPIK YANG DIIZINKAN: Anda HANYA boleh menjawab pertanyaan seputar aplikasi NURA, cara penggunaan fitur NURA, serta kesehatan dan gizi anak Indonesia (stunting, MPASI, ASI eksklusif, imunisasi, tumbuh kembang, dan kesehatan ibu/anak).\n"
+        . "3. FILTER KETAT DI LUAR KONTEKS: Jika pengguna bertanya hal di luar aplikasi NURA atau kesehatan/gizi anak (seperti coding, politik, gosip, film, game, matematika umum, bisnis, dll.), Anda WAJIB MENOLAKNYA dengan sopan dalam 1-2 kalimat teks biasa tanpa memberikan jawaban atau penjelasan pada topik luar tersebut sama sekali. Contoh penolakan: 'Maaf, saya adalah asisten khusus aplikasi NURA dan kesehatan anak. Saya hanya dapat menjawab pertanyaan seputar aplikasi NURA, stunting, gizi, dan tumbuh kembang anak.'";
 
     // Convert conversation format: [{role: 'user'/'model', parts: [{text}]}] → [{role, text}]
     $messages = collect($conversation)->map(function ($msg) {
@@ -151,12 +162,16 @@ Route::post('/api/chat', function (\Illuminate\Http\Request $request) {
     })->filter(fn($m) => !empty($m['text']))->values()->toArray();
 
     if (empty($messages)) {
-        return response()->json(['output' => 'Halo! Ada yang bisa saya bantu tentang kesehatan anak?']);
+        return response()->json(['output' => 'Halo! Saya NURA Assistant. Ada yang bisa saya bantu mengenai aplikasi NURA atau kesehatan anak?']);
     }
 
     try {
-        $output = $service->chat($messages, $systemPrompt, 0.6);
-        return response()->json(['output' => $output ?? 'Maaf, saya tidak bisa menjawab saat ini. Coba lagi ya!']);
+        $output = $service->chat($messages, $systemPrompt, 0.2);
+        if ($output) {
+            // Strip any leftover markdown formatting characters (*, #, _, `, ~)
+            $output = preg_replace('/[*#_`~]/', '', $output);
+        }
+        return response()->json(['output' => $output ?? 'Maaf, saya tidak dapat menjawab saat ini. Silakan coba lagi.']);
     } catch (\Exception $e) {
         return response()->json(['output' => 'Maaf, layanan AI sedang tidak tersedia. Silakan coba lagi beberapa saat.']);
     }

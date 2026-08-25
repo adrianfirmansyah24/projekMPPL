@@ -15,9 +15,9 @@ class GeminiService
     public function __construct()
     {
         $this->apiKey    = env('GEMINI_API_KEY', '');
-        $this->model     = env('GEMINI_MODEL', 'gemini-2.0-flash');
+        $this->model     = env('GEMINI_MODEL', 'gemini-3.6-flash');
         $this->groqKey   = env('GROQ_API_KEY', '');
-        $this->groqModel = env('GROQ_MODEL', 'llama-3.3-70b-versatile');
+        $this->groqModel = env('GROQ_MODEL', 'groq/compound-mini');
     }
 
     /**
@@ -26,7 +26,7 @@ class GeminiService
     private function getModelChain(): array
     {
         $primary = $this->model;
-        $all = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-8b', 'gemini-1.5-pro'];
+        $all = ['gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
 
         $chain = [$primary];
         foreach ($all as $m) {
