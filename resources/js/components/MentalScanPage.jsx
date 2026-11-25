@@ -19,7 +19,10 @@ import {
 } from 'lucide-react';
 import { api, csrfToken } from '../api';
 
-export default function MentalScanPage({ initialHistory = [] }) {
+// Keep the effect dependency stable when no history prop is provided.
+const EMPTY_HISTORY = [];
+
+export default function MentalScanPage({ initialHistory = EMPTY_HISTORY }) {
   // Tabs & Steps
   const [activeTab, setActiveTab] = useState('new_scan');
   const [step, setStep] = useState(1);
