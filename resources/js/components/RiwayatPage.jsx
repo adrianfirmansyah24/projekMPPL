@@ -1,251 +1,128 @@
-import React, { useState } from 'react';
-import { Baby, Calendar, ChevronRight, FileText, ArrowLeft, Scale, Ruler, HeartPulse } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Eye, FileText, Trash2 } from 'lucide-react';
+import { ExaminationReport, examinationDate, trackerRequest } from './ScreeningPage';
 
-export default function RiwayatPage({ history }) {
-  const [selectedChild, setSelectedChild] = useState(null);
-  const [selectedRecord, setSelectedRecord] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
+export default function RiwayatPage({ history, historyError, onHistoryChange }) {
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [archive, setArchive] = useState([]);
+  const [archiveError, setArchiveError] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [id, setId] = useState(() => new URLSearchParams(location.search).get('pemeriksaan'));
 
-  // Group history by child name
-  const groupedChildren = history.reduce((acc, record) => {
-    const key = record.nama_anak.trim();
-    if (!acc[key]) {
-      acc[key] = {
-        name: key,
-        records: []
-      };
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/mental-scan-list', { headers: { Accept: 'application/json' }, signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(setArchive)
+      .catch(error => {
+        if (error.name !== 'AbortError') setArchiveError('Arsip kuesioner lama gagal dimuat.');
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    setLoading(true);
+    setError('');
+    trackerRequest(`/${encodeURIComponent(id)}`).then(record => {
+      if (active) setSelected(record);
+    }).catch(cause => {
+      if (active) setError(cause.message);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [id]);
+
+  const open = next => {
+    const url = new URL(location.href);
+    if (next) {
+      url.searchParams.set('tab', 'history');
+      url.searchParams.set('pemeriksaan', next);
+    } else {
+      url.searchParams.delete('pemeriksaan');
     }
-    acc[key].records.push(record);
-    return acc;
-  }, {});
+    window.history.replaceState(null, '', url);
+    setSelected(null);
+    setId(next);
+  };
 
-  // Convert to array and sort children by their latest screening date
-  const childrenList = Object.values(groupedChildren).map(child => {
-    // Sort records by ID or date descending (latest first)
-    const sortedRecords = [...child.records].sort((a, b) => b.id - a.id);
-    return {
-      name: child.name,
-      latestRecord: sortedRecords[0],
-      records: sortedRecords
-    };
-  }).filter(child => 
-    child.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const remove = async () => {
+    if (deleting || !confirmDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await trackerRequest(`/${confirmDelete.id}`, { method: 'DELETE' });
+      setNotice(`Pemeriksaan nomor ${confirmDelete.id} untuk ${confirmDelete.nama_anak} telah dihapus.`);
+      setConfirmDelete(null);
+      open(null);
+      onHistoryChange();
+    } catch (cause) {
+      setDeleteError(cause.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-  return (
-    <div className="space-y-6 max-w-6xl mx-auto w-full font-sans text-nura-foreground select-none">
-      {/* Brand Gradient Banner */}
-      <div 
-        className="relative overflow-hidden rounded-[24px] p-6 md:p-8 text-white shadow-none"
-        style={{ background: 'linear-gradient(135deg, #1b5be8 0%, #0f3fa3 100%)' }}
-      >
-        <div className="text-[11px] font-bold uppercase tracking-widest text-blue-200">Arsip Diagnosa</div>
-        <h2 className="text-2xl md:text-[28px] font-extrabold tracking-tight mt-1">Riwayat Pemeriksaan Anak</h2>
-        <p className="text-blue-100 text-xs mt-2 max-w-2xl font-medium">
-          Daftar rekam medis gizi anak terkelompok berdasarkan profil anak. Pantau grafik tumbuh kembang tersegmen secara mandiri.
-        </p>
+  return <section className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+    <h1 className="text-2xl font-extrabold">Riwayat pemeriksaan</h1>
+    {notice && <p role="status" className="rounded-xl bg-teal-50 p-3 text-teal-900">{notice}</p>}
+    {confirmDelete && <div role="dialog" aria-modal="true" aria-labelledby="delete-title" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6">
+        <h2 id="delete-title" className="text-xl font-bold">Hapus pemeriksaan?</h2>
+        <p>Pemeriksaan nomor {confirmDelete.id} untuk <strong>{confirmDelete.nama_anak}</strong> beserta jawaban dan laporannya akan dihapus dari riwayat.</p>
+        {deleteError && <p role="alert" className="text-rose-800">{deleteError}</p>}
+        <div className="flex flex-wrap gap-3">
+          <button type="button" autoFocus disabled={deleting} className="rounded-xl border border-slate-300 px-4 py-2" onClick={() => setConfirmDelete(null)}>Batal</button>
+          <button type="button" disabled={deleting} className="rounded-xl bg-rose-700 px-4 py-2 font-bold text-white disabled:opacity-50" onClick={remove}>{deleting ? 'Menghapus…' : 'Ya, hapus pemeriksaan'}</button>
+        </div>
       </div>
-
-      {selectedRecord ? (
-        /* DETAIL RECORD VIEW */
-        <div className="bg-white border border-nura-foreground/10 rounded-2xl p-6 space-y-4 animate-fadeIn">
-          <div className="flex items-center justify-between border-b border-nura-muted pb-3.5">
-            <button 
-              onClick={() => setSelectedRecord(null)} 
-              className="h-[40px] px-5 text-xs font-bold rounded-xl bg-nura-muted text-nura-muted-foreground hover:bg-slate-200 transition-all flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-4 h-4" /> Kembali ke Riwayat Anak
+    </div>}
+    {id && <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 font-semibold text-nura-blue hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => open(null)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Kembali ke riwayat</button>}
+    {id && loading && <p role="status">Memuat pemeriksaan…</p>}
+    {id && error && <p role="alert">{error}</p>}
+    {id && selected && <>
+      <ExaminationReport record={selected} />
+      <button type="button" className="rounded-xl border border-rose-300 px-4 py-2 font-semibold text-rose-800" onClick={() => { setDeleteError(''); setConfirmDelete(selected); }}>Hapus pemeriksaan</button>
+    </>}
+    {!id && (historyError ? <p role="alert">{historyError}</p> : history?.length ? <ul className="space-y-4">
+      {history.map(record => <li key={record.id}>
+        <article aria-labelledby={`child-${record.id}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <h2 id={`child-${record.id}`} className="text-lg font-bold text-nura-foreground">{record.nama_anak}</h2>
+          <p className="mt-1 text-sm text-slate-600">{examinationDate(record.created_at)} WIB · {record.usia_bulan} bulan</p>
+          <div className="mt-4 flex flex-wrap gap-2 text-sm">
+            <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-nura-blue px-4 py-2.5 font-bold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Lihat hasil ${record.nama_anak}`} onClick={() => open(String(record.id))}>
+              <Eye className="h-4 w-4" aria-hidden="true" />Lihat hasil
             </button>
-            <span className="text-xs text-nura-muted-foreground font-bold font-mono">{selectedRecord.tanggal || new Date(selectedRecord.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          </div>
-
-          <div className="p-5 bg-nura-muted border border-nura-foreground/5 rounded-xl space-y-5">
-            <div className="flex items-center justify-between border-b border-nura-foreground/10 pb-3">
-              <div>
-                <span className="text-[10px] font-bold text-nura-muted-foreground uppercase tracking-widest block font-mono">ID Pemeriksaan: #{selectedRecord.id}</span>
-                <h3 className="text-base font-extrabold text-nura-foreground mt-0.5">{selectedRecord.nama_anak} ({selectedRecord.usia_bulan} bulan)</h3>
-              </div>
-              <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase shadow-inner ${
-                selectedRecord.status_anemia === 'Anemia Berat' 
-                  ? 'bg-[#fee2e2] text-[#e53e3e]' 
-                  : selectedRecord.status_anemia === 'Anemia Ringan' 
-                  ? 'bg-[#fef9c3] text-[#ca8a04]' 
-                  : 'bg-[#dcfce7] text-[#16a34a]'
-              }`}>
-                {selectedRecord.status_anemia}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-semibold text-nura-muted-foreground">
-              <div className="p-3 bg-white border border-nura-foreground/5 rounded-xl flex items-center gap-2.5">
-                <Scale className="w-5 h-5 text-nura-blue shrink-0" />
-                <div>
-                  <span className="text-[9px] text-nura-muted-foreground uppercase block font-bold">Berat Badan</span>
-                  <span className="text-xs font-black text-nura-foreground font-mono">{selectedRecord.berat_badan} kg</span>
-                </div>
-              </div>
-              <div className="p-3 bg-white border border-nura-foreground/5 rounded-xl flex items-center gap-2.5">
-                <Ruler className="w-5 h-5 text-nura-blue shrink-0" />
-                <div>
-                  <span className="text-[9px] text-nura-muted-foreground uppercase block font-bold">Tinggi Badan</span>
-                  <span className="text-xs font-black text-nura-foreground font-mono">{selectedRecord.tinggi_badan} cm</span>
-                </div>
-              </div>
-              <div className="p-3 bg-white border border-nura-foreground/5 rounded-xl flex items-center gap-2.5">
-                <Baby className="w-5 h-5 text-nura-blue shrink-0" />
-                <div>
-                  <span className="text-[9px] text-nura-muted-foreground uppercase block font-bold">Status Stunting</span>
-                  <span className={`text-xs font-bold ${selectedRecord.status_stunting === 'Normal' ? 'text-nura-green' : 'text-nura-red'}`}>{selectedRecord.status_stunting}</span>
-                </div>
-              </div>
-              <div className="p-3 bg-white border border-nura-foreground/5 rounded-xl flex items-center gap-2.5">
-                <HeartPulse className="w-5 h-5 text-nura-blue shrink-0" />
-                <div>
-                  <span className="text-[9px] text-nura-muted-foreground uppercase block font-bold">Anemia</span>
-                  <span className={`text-xs font-bold ${selectedRecord.status_anemia === 'Normal' ? 'text-nura-green' : selectedRecord.status_anemia === 'Anemia Ringan' ? 'text-nura-yellow' : 'text-nura-red'}`}>{selectedRecord.status_anemia}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-nura-foreground/10 pt-3.5">
-              <span className="text-[10px] uppercase tracking-widest text-nura-muted-foreground font-bold block mb-1">Catatan Diagnosa & Penanganan Medis</span>
-              <p className="text-xs text-nura-foreground/90 leading-relaxed font-semibold font-sans">{selectedRecord.catatan}</p>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-4">
-            <button 
-              onClick={() => window.print()}
-              className="h-[44px] px-6 text-xs font-bold rounded-2xl border border-nura-foreground/10 text-nura-foreground hover:bg-slate-50 flex items-center gap-2 transition-all active:scale-[0.98]"
-            >
-              🖨️ Cetak Laporan PDF
+            <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 font-semibold text-nura-blue hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Buka PDF ${record.nama_anak}`} href={`/pemeriksaan/${record.id}/pdf?view=1`} target="_blank" rel="noopener noreferrer">
+              <FileText className="h-4 w-4" aria-hidden="true" />Buka PDF
+            </a>
+            <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 font-semibold text-rose-800 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Hapus pemeriksaan ${record.nama_anak}`} onClick={() => { setDeleteError(''); setConfirmDelete(record); }}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />Hapus
             </button>
           </div>
-        </div>
-      ) : selectedChild ? (
-        /* SINGLE CHILD TIMELINE VIEW */
-        <div className="bg-white border border-nura-foreground/10 rounded-2xl p-6 space-y-5 animate-fadeIn">
-          <div className="flex items-center justify-between border-b border-nura-muted pb-3.5">
-            <button 
-              onClick={() => setSelectedChild(null)} 
-              className="h-[40px] px-5 text-xs font-bold rounded-xl bg-nura-muted text-nura-muted-foreground hover:bg-slate-200 transition-all flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Anak
-            </button>
-            <div className="text-right">
-              <span className="text-[10px] font-bold text-nura-muted-foreground uppercase tracking-widest block">Profil Anak</span>
-              <h3 className="text-sm font-black text-nura-foreground">{selectedChild.name}</h3>
-            </div>
-          </div>
-
-          {/* Timeline check items */}
-          <div className="relative border-l-2 border-slate-100 ml-4 pl-6 space-y-6 py-2">
-            {selectedChild.records.map((r, idx) => {
-              const dateStr = r.tanggal || new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-              return (
-                <div key={r.id} className="relative group">
-                  {/* Circle Indicator on line */}
-                  <span className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-nura-blue border-4 border-white shadow-md"></span>
-                  
-                  <div className="p-4 bg-nura-muted border border-nura-foreground/5 hover:border-nura-blue/20 rounded-xl transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-nura-foreground">{r.usia_bulan} bulan</span>
-                        <span className="text-[10px] text-nura-muted-foreground font-mono flex items-center gap-1">
-                          <Calendar className="w-3 h-3" /> {dateStr}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2 pt-1 text-[10px] font-semibold text-nura-muted-foreground">
-                        <span>BB: <strong className="text-nura-foreground font-mono">{r.berat_badan} kg</strong></span>
-                        <span>•</span>
-                        <span>TB: <strong className="text-nura-foreground font-mono">{r.tinggi_badan} cm</strong></span>
-                        <span>•</span>
-                        <span>Stunting: <strong className={r.status_stunting === 'Normal' ? 'text-nura-green' : 'text-nura-red'}>{r.status_stunting}</strong></span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-end">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase ${
-                        r.status_anemia === 'Normal' 
-                          ? 'bg-[#dcfce7] text-[#16a34a]' 
-                          : r.status_anemia === 'Anemia Ringan' 
-                          ? 'bg-[#fef9c3] text-[#ca8a04]' 
-                          : 'bg-[#fee2e2] text-[#e53e3e]'
-                      }`}>
-                        {r.status_anemia}
-                      </span>
-                      <button 
-                        onClick={() => setSelectedRecord(r)}
-                        className="px-3.5 py-1.5 bg-white border border-nura-foreground/10 hover:bg-slate-50 text-nura-blue text-[10px] font-bold rounded-lg transition-all"
-                      >
-                        Detail Diagnosa
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        /* CHILDREN GRID VIEW */
-        <div className="bg-white border border-nura-foreground/10 rounded-2xl p-6 space-y-4 shadow-none">
-          {/* Search bar */}
-          <div className="flex items-center gap-3">
-            <input 
-              type="text" 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari berdasarkan nama anak..."
-              className="flex-1 max-w-sm h-[52px] px-4 py-3 text-xs bg-nura-muted border-2 border-transparent focus:border-nura-blue focus:bg-white focus:outline-none rounded-xl text-nura-foreground font-semibold"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {childrenList.map(child => {
-              const latest = child.latestRecord;
-              const dateStr = latest.tanggal || new Date(latest.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-              return (
-                <div 
-                  key={child.name}
-                  onClick={() => setSelectedChild(child)}
-                  className="p-5 bg-nura-muted border border-nura-foreground/5 hover:border-nura-blue/20 hover:bg-white rounded-2xl cursor-pointer hover:shadow-md transition-all flex justify-between items-center"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-nura-accent flex items-center justify-center text-sm">
-                        👶
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-nura-foreground">{child.name}</h4>
-                        <p className="text-[9px] text-nura-muted-foreground font-semibold">Tinggi Terakhir: {latest.tinggi_badan} cm ({latest.usia_bulan} bln)</p>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2 items-center text-[9px] font-bold">
-                      <span className={`px-2 py-0.5 rounded ${latest.status_stunting === 'Normal' ? 'bg-[#dcfce7] text-[#16a34a]' : 'bg-[#fee2e2] text-[#e53e3e]'}`}>
-                        {latest.status_stunting}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded ${latest.status_anemia === 'Normal' ? 'bg-[#dcfce7] text-[#16a34a]' : 'bg-[#fee2e2] text-[#e53e3e]'}`}>
-                        {latest.status_anemia}
-                      </span>
-                      <span className="text-nura-muted-foreground font-mono">{child.records.length}x periksa</span>
-                    </div>
-                  </div>
-
-                  <ChevronRight className="w-5 h-5 text-nura-muted-foreground" />
-                </div>
-              );
-            })}
-
-            {childrenList.length === 0 && (
-              <div className="md:col-span-2 py-12 text-center text-xs text-nura-muted-foreground font-semibold">
-                Belum ada riwayat pemeriksaan anak yang tersimpan.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+        </article>
+      </li>)}
+    </ul> : <p>{history ? 'Belum ada pemeriksaan tersimpan.' : 'Memuat riwayat…'}</p>)}
+    {!id && archiveError && <p role="alert">{archiveError}</p>}
+    {!id && archive.length > 0 && <details className="space-y-2">
+      <summary className="font-bold">Arsip kuesioner lama</summary>
+      <ul className="mt-3 space-y-3">{archive.map(record => <li key={record.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <p className="font-bold">{record.nama_pasien}</p>
+        <p className="mt-1 text-sm text-slate-600">{examinationDate(record.created_at)} WIB</p>
+        <a className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 font-semibold text-nura-blue hover:bg-blue-100" href={`/user/mental-scan/${record.id}/pdf`}>
+          <FileText className="h-4 w-4" aria-hidden="true" />Unduh PDF arsip
+        </a>
+      </li>)}</ul>
+    </details>}
+  </section>;
 }

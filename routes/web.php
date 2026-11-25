@@ -6,6 +6,7 @@ use App\Http\Controllers\MentalHealthScanController;
 use App\Http\Controllers\FoodRecommendationController;
 use App\Http\Controllers\EducationController;
 use App\Http\Controllers\ChildScreeningController;
+use App\Http\Controllers\SpreadsheetController;
 use App\Http\Middleware\AdminMiddleware;
 
 // Main landing page (named home)
@@ -72,13 +73,12 @@ Route::get('/', function () {
         ];
     }
 
-    return view('home.index', compact('provinces'));
-})->name('home');
+    $tab = request()->query('tab');
+    $availableTabs = auth()->check() ? ['screening', 'mental_scan', 'history', 'food_ai', 'faskes', 'admin_import'] : ['faskes'];
+    $initialTab = in_array($tab, $availableTabs, true) ? $tab : 'home';
 
-// Login redirect (required by Laravel's auth middleware)
-Route::get('/login', function () {
-    return redirect()->route('login.user');
-})->name('login');
+    return view('home.index', compact('provinces', 'initialTab'));
+})->name('home');
 
 // ============================================
 // AUTH ROUTES (UNIFIED SYSTEM)
@@ -123,16 +123,14 @@ Route::post('/api/auth/logout', [AuthController::class, 'apiLogout']);
 // PROTECTED DASHBOARDS & API ROUTES
 // ============================================
 
-// Mental Health Scanner API & Web routes (moved outside auth to bypass login)
-Route::get('/user/mental-scan', [MentalHealthScanController::class, 'index'])->name('user.mental-scan');
-Route::get('/user/mental-scan/{id}/pdf', [MentalHealthScanController::class, 'downloadPdf'])->name('user.mental-scan.pdf');
-Route::post('/api/mental-scan/analyze-single', [MentalHealthScanController::class, 'analyzeSingle'])->name('api.mental-scan.single');
-Route::post('/api/mental-scan/analyze-full', [MentalHealthScanController::class, 'analyzeFull'])->name('api.mental-scan.full');
-Route::get('/api/mental-scan/{id}', [MentalHealthScanController::class, 'show'])->name('api.mental-scan.show');
-Route::post('/api/mental-scan/{id}/compare', [MentalHealthScanController::class, 'compare'])->name('api.mental-scan.compare');
-Route::get('/api/mental-scan/history/{patientName}', [MentalHealthScanController::class, 'history'])->name('api.mental-scan.history');
-Route::get('/api/mental-scan-list', [MentalHealthScanController::class, 'listScans']);
-Route::post('/api/food-recommendations', [FoodRecommendationController::class, 'getRecommendations']);
+// Historical reports remain available to their owners and administrators.
+Route::middleware('auth')->group(function () {
+    Route::get('/user/mental-scan', fn () => redirect('/?tab=mental_scan'))->name('user.mental-scan');
+    Route::get('/user/mental-scan/{id}/pdf', [MentalHealthScanController::class, 'downloadPdf'])->name('user.mental-scan.pdf');
+    Route::get('/api/mental-scan-list', [MentalHealthScanController::class, 'listScans']);
+    Route::get('/api/mental-scan/{id}', [MentalHealthScanController::class, 'show'])->name('api.mental-scan.show');
+});
+Route::post('/api/food-recommendations', [FoodRecommendationController::class, 'getRecommendations'])->middleware('auth');
 
 // NURA Chatbot API
 Route::post('/api/chat', function (\Illuminate\Http\Request $request) {
@@ -143,8 +141,8 @@ Route::post('/api/chat', function (\Illuminate\Http\Request $request) {
         . "TENTANG APLIKASI NURA (GIZIKU):\n"
         . "NURA adalah platform berbasis web untuk pencegahan stunting dan pemantauan kesehatan anak di Indonesia.\n"
         . "Fitur utama aplikasi NURA:\n"
-        . "1. Skrining Kesehatan Balita dan Kalkulator Stunting: Menghitung usia anak (bulan), kalkulasi BMI/z-score stunting dan wasting sesuai standar WHO, serta pemantauan tumbuh kembang.\n"
-        . "2. Skrining Perilaku dan Stres Mental AI: Analisis foto fisik (wajah, mata, kuku) dan kuesioner berbasis usia anak menggunakan AI untuk mendeteksi tanda kelelahan, stres, atau gangguan perilaku.\n"
+        . "1. Skrining Kesehatan Balita dan Kalkulator Stunting: Menghitung usia anak (bulan), menghitung panjang atau tinggi menurut usia dengan rujukan WHO, serta pemantauan tumbuh kembang.\n"
+        . "2. Kuesioner perilaku berbasis usia dengan saran tindak lanjut.\n"
         . "3. Peta Interaktif Stunting Indonesia: Visualisasi prevalensi stunting 38 provinsi di Indonesia dengan informasi fasilitas kesehatan dan status urgensi daerah.\n"
         . "4. Rekomendasi Pangan Lokal AI: Rekomendasi resep MPASI dan bahan pangan lokal sesuai provinsi tempat tinggal dan alergi atau pantangan anak.\n"
         . "5. Pencarian Fasilitas Kesehatan Terdekat: Menemukan lokasi puskesmas, rumah sakit rujukan, dan posyandu terdekat via Google Maps.\n"
@@ -173,7 +171,7 @@ Route::post('/api/chat', function (\Illuminate\Http\Request $request) {
         }
         return response()->json(['output' => $output ?? 'Maaf, saya tidak dapat menjawab saat ini. Silakan coba lagi.']);
     } catch (\Exception $e) {
-        return response()->json(['output' => 'Maaf, layanan AI sedang tidak tersedia. Silakan coba lagi beberapa saat.']);
+        return response()->json(['output' => 'Layanan AI sedang tidak tersedia. Silakan coba lagi.', 'success' => false], 503);
     }
 });
 
@@ -184,11 +182,16 @@ Route::post('/api/education', [EducationController::class, 'store']);
 Route::put('/api/education/{id}', [EducationController::class, 'update']);
 Route::delete('/api/education/{id}', [EducationController::class, 'destroy']);
 
-// Child Screening Tracker API Routes
-Route::get('/api/tracker', [ChildScreeningController::class, 'listScreenings']);
-Route::post('/api/tracker', [ChildScreeningController::class, 'store']);
-
 Route::middleware('auth')->group(function () {
+    Route::get('/api/tracker', [ChildScreeningController::class, 'listScreenings']);
+    Route::post('/api/tracker', [ChildScreeningController::class, 'store']);
+    Route::delete('/api/tracker/{id}', [ChildScreeningController::class, 'destroy'])->whereNumber('id');
+    Route::get('/api/tracker/{id}', [ChildScreeningController::class, 'show'])->whereNumber('id');
+    Route::put('/api/tracker/{id}/save', [ChildScreeningController::class, 'save'])->whereNumber('id');
+    Route::get('/pemeriksaan/{id}/pdf', [ChildScreeningController::class, 'downloadPdf'])->whereNumber('id');
+
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
     // User dashboard redirecting to React SPA home
     Route::get('/user/dashboard', function () {
         return redirect()->route('home');
@@ -202,5 +205,7 @@ Route::middleware(['auth', AdminMiddleware::class])->group(function () {
         return view('admin.dashboard');
     })->name('admin.dashboard');
 
-    Route::post('/admin/stunting/import', [AuthController::class, 'importStuntingData'])->name('admin.stunting.import');
+    Route::get('/admin/pemeriksaan', [SpreadsheetController::class, 'index']);
+    Route::get('/admin/pemeriksaan/export', [SpreadsheetController::class, 'export']);
+    Route::post('/admin/pemeriksaan/import', [SpreadsheetController::class, 'import'])->name('admin.pemeriksaan.import');
 });

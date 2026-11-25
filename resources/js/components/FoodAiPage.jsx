@@ -1,29 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   MapPin, 
   Baby, 
-  Utensils, 
-  Smile, 
-  Meh, 
-  Frown, 
   AlertCircle, 
-  Settings, 
   Navigation, 
   RefreshCw, 
   Heart, 
   Sparkles, 
   Plus, 
-  ChevronRight,
   ShieldAlert
 } from 'lucide-react';
-import { api } from '../api';
+import { csrfToken } from '../api';
+import { foodProfiles } from '../foodProfiles';
 
 export default function FoodAiPage({ history = [] }) {
   // 1. Location state
   const [location, setLocation] = useState(() => {
     try {
       const saved = localStorage.getItem('gn_location');
-      return saved ? JSON.parse(saved) : null;
+      const parsed = saved ? JSON.parse(saved) : null;
+      return typeof parsed?.province === 'string' && parsed.province.trim() ? parsed : null;
     } catch (e) {
       return null;
     }
@@ -32,6 +28,7 @@ export default function FoodAiPage({ history = [] }) {
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [manualProvince, setManualProvince] = useState('');
+  const [city, setCity] = useState(() => location?.city ?? '');
 
   // 2. Active child profile state
   const [children, setChildren] = useState([]);
@@ -43,81 +40,58 @@ export default function FoodAiPage({ history = [] }) {
     name: '',
     age: '', // in months
     gender: 'L',
-    status_stunting: 'Normal',
-    status_anemia: 'Normal',
-    healthNotes: ''
+    healthNotes: '',
+    conditionNotes: ''
   });
 
-  // Mood and health notes for the active child
-  const [mood, setMood] = useState('netral'); // senang, netral, frustrasi
   const [healthNotes, setHealthNotes] = useState('');
+  const [conditionNotes, setConditionNotes] = useState('');
+  const pendingRequest = useRef(null);
+  const gpsRequest = useRef(0);
+  const profileNotes = useRef(new Map());
 
   // 3. AI call states
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState([]);
   const [error, setError] = useState('');
-  const [useServerAI, setUseServerAI] = useState(false);
 
-  // Load children from GiziKu history
+  const activeChild = children.find(c => c.id === activeChildId);
+
   useEffect(() => {
-    const list = [];
-    const namesSeen = new Set();
-    
-    // Group GiziKu history records by child name to create child profiles
-    history.forEach(record => {
-      const name = record.nama_anak;
-      if (name && !namesSeen.has(name.toLowerCase())) {
-        namesSeen.add(name.toLowerCase());
-        list.push({
-          id: record.id || Date.now() + Math.random(),
-          name: record.nama_anak,
-          age: record.usia_bulan || 24,
-          gender: record.jenis_kelamin || 'L',
-          status_stunting: record.status_stunting || 'Normal',
-          status_anemia: record.status_anemia || 'Normal',
-          healthNotes: record.catatan || ''
-        });
-      }
-    });
-
-    // Prefill with some local storage children as fallback
+    let localChildren = [];
     try {
-      const savedChildren = localStorage.getItem('gn_children');
-      if (savedChildren) {
-        const parsed = JSON.parse(savedChildren);
-        parsed.forEach(c => {
-          if (!namesSeen.has(c.name.toLowerCase())) {
-            namesSeen.add(c.name.toLowerCase());
-            list.push(c);
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("Gagal membaca gn_children dari localStorage", e);
-    }
-
+      localChildren = JSON.parse(localStorage.getItem('gn_children') || '[]');
+    } catch { /* Use saved examinations when local profiles are unavailable. */ }
+    const list = foodProfiles(history, localChildren);
     setChildren(list);
-
-    if (list.length > 0) {
-      setActiveChildId(list[0].id);
-      setHealthNotes(list[0].healthNotes || '');
-    }
+    setActiveChildId(current => list.some(child => child.id === current) ? current : list[0]?.id ?? null);
   }, [history]);
 
-  // Sync healthNotes when active child changes
   useEffect(() => {
-    if (activeChildId) {
-      const child = children.find(c => c.id === activeChildId);
-      if (child) {
-        setHealthNotes(child.healthNotes || '');
-        setRecommendations([]);
-        setError('');
-      }
-    }
-  }, [activeChildId, children]);
+    const notes = profileNotes.current.get(activeChildId);
+    setHealthNotes(notes?.allergies ?? activeChild?.healthNotes ?? '');
+    setConditionNotes(notes?.condition ?? activeChild?.conditionNotes ?? '');
+  }, [activeChildId]);
+
+  const updateNotes = (kind, value) => {
+    const notes = { allergies: healthNotes, condition: conditionNotes, [kind]: value };
+    profileNotes.current.set(activeChildId, notes);
+    setHealthNotes(notes.allergies);
+    setConditionNotes(notes.condition);
+  };
+
+  // Cancel an old request so its result cannot overwrite a changed child or region.
+  useEffect(() => {
+    pendingRequest.current?.abort();
+    setLoading(false);
+    setRecommendations([]);
+    setError('');
+    return () => pendingRequest.current?.abort();
+  }, [activeChildId, activeChild?.report, location?.province, city, healthNotes, conditionNotes]);
 
   // 4. Geolocation handler
   const handleGpsDetect = () => {
+    const requestId = ++gpsRequest.current;
     setDetectingGps(true);
     setGpsError('');
     
@@ -129,11 +103,14 @@ export default function FoodAiPage({ history = [] }) {
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
+        if (requestId !== gpsRequest.current) return;
         const { latitude, longitude } = position.coords;
         try {
           // Fetch reverse geocode via Nominatim OSM
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=id`);
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=id`, { signal: AbortSignal.timeout(8000) });
+          if (!res.ok) throw new Error();
           const data = await res.json();
+          if (requestId !== gpsRequest.current) return;
           
           let province = '';
           if (data.address) {
@@ -143,19 +120,22 @@ export default function FoodAiPage({ history = [] }) {
           if (province) {
             // Clean Nominatim state string (e.g. "Daerah Khusus Ibukota Jakarta" -> "DKI Jakarta")
             province = cleanProvinceName(province);
-            const locationData = { province, latitude, longitude };
+            const city = data.address.city || data.address.regency || data.address.county || '';
+            const locationData = { province, city };
+            setCity(city);
             localStorage.setItem('gn_location', JSON.stringify(locationData));
             setLocation(locationData);
           } else {
             setGpsError('Provinsi tidak terdeteksi dari GPS. Pilih secara manual.');
           }
         } catch (err) {
-          setGpsError('Gagal memproses nama daerah. Silakan pilih secara manual.');
+          if (requestId === gpsRequest.current) setGpsError('Gagal memproses nama daerah. Silakan pilih secara manual.');
         } finally {
-          setDetectingGps(false);
+          if (requestId === gpsRequest.current) setDetectingGps(false);
         }
       },
       (err) => {
+        if (requestId !== gpsRequest.current) return;
         setGpsError('Akses lokasi ditolak browser. Pilih secara manual.');
         setDetectingGps(false);
       },
@@ -165,7 +145,10 @@ export default function FoodAiPage({ history = [] }) {
 
   const handleManualSelect = () => {
     if (!manualProvince) return;
-    const locationData = { province: manualProvince };
+    gpsRequest.current++;
+    setDetectingGps(false);
+    const locationData = { province: manualProvince, city: '' };
+    setCity('');
     localStorage.setItem('gn_location', JSON.stringify(locationData));
     setLocation(locationData);
   };
@@ -174,7 +157,7 @@ export default function FoodAiPage({ history = [] }) {
   const cleanProvinceName = (prov) => {
     let p = prov.replace(/Daerah Istimewa/gi, 'D.I.').replace(/Daerah Khusus Ibukota/gi, 'DKI');
     
-    // Cross check with 34 provinces to find closest match
+    // Cross check with the available provinces to find closest match
     const provincesList = Object.values(window.GIZIKU_PROVINCES || {}).map(pr => pr.name);
     const match = provincesList.find(pl => p.toLowerCase().includes(pl.toLowerCase()) || pl.toLowerCase().includes(p.toLowerCase()));
     
@@ -187,215 +170,77 @@ export default function FoodAiPage({ history = [] }) {
     if (!newChild.name || !newChild.age) return;
 
     const childObj = {
-      id: Date.now(),
+      id: `local-${Date.now()}`,
+      screeningId: null,
       name: newChild.name,
       age: parseInt(newChild.age),
       gender: newChild.gender,
-      status_stunting: newChild.status_stunting,
-      status_anemia: newChild.status_anemia,
-      healthNotes: newChild.healthNotes
+      healthNotes: newChild.healthNotes,
+      conditionNotes: newChild.conditionNotes
     };
 
     const updated = [childObj, ...children];
     setChildren(updated);
     setActiveChildId(childObj.id);
     setHealthNotes(childObj.healthNotes);
+    setConditionNotes(childObj.conditionNotes);
     localStorage.setItem('gn_children', JSON.stringify(updated.filter(c => !history.some(h => h.nama_anak.toLowerCase() === c.name.toLowerCase()))));
     
     setNewChild({
       name: '',
       age: '',
       gender: 'L',
-      status_stunting: 'Normal',
-      status_anemia: 'Normal',
-      healthNotes: ''
+      healthNotes: '',
+      conditionNotes: ''
     });
     setShowAddForm(false);
   };
 
-  const handleMoodSelect = (selectedMood) => {
-    setMood(selectedMood);
-    if (selectedMood === 'frustrasi') {
-      fetchRecommendations(selectedMood);
-    }
-  };
-
-  // 6. Fetch Recommendations (Direct DeepSeek API or Laravel Backend fallback)
-  const fetchRecommendations = async (activeMood = mood) => {
-    const activeChild = children.find(c => c.id === activeChildId);
-    if (!activeChild || !location) return;
+  // Fetch server recommendations
+  const fetchRecommendations = async () => {
+    if (!activeChild || !location || loading) return;
+    const controller = new AbortController();
+    pendingRequest.current?.abort();
+    pendingRequest.current = controller;
+    setShowAddForm(false);
 
     setLoading(true);
     setError('');
     setRecommendations([]);
 
-    // Check if we have a locally saved DeepSeek key
-    const localApiKey = localStorage.getItem('gn_deepseek_key');
-    const isDeepSeekConfigured = localApiKey && localApiKey.trim().length > 10;
-
-    // Skenario A: Gunakan DeepSeek Lokal (jika dipilih/dikonfigurasi dan tidak dipaksa server)
-    if (isDeepSeekConfigured && !useServerAI) {
-      try {
-        const systemPrompt = `Anda adalah ahli pangan lokal Indonesia yang sangat hafal komoditas pertanian, perkebunan, perikanan, peternakan, dan hasil bumi khas tiap provinsi di Indonesia.
-Tugas Anda adalah memberikan beberapa rekomendasi makanan lokal khas atau bahan pangan lokal dari provinsi yang dituju untuk anak balita.
-Rekomendasi Anda harus menyesuaikan dengan usia anak (dalam bulan), status stunting, status anemia, dan aman dari alergi yang dimiliki.
-
-ATURAN PENTING:
-1. Rekomendasikan bahan pangan atau masakan lokal khas dari provinsi tersebut (jangan beri masakan generik yang sama untuk setiap provinsi).
-2. Hindari bahan pemicu alergi yang disebutkan oleh pengguna.
-3. Sesuaikan tekstur dan kecocokan nutrisi dengan usia anak.
-4. Jika anak stunting, fokuskan pada bahan tinggi protein hewani, kalsium, zinc. Jika anak anemia, fokuskan pada zat besi tinggi dan vitamin C penunjang.
-5. Berikan penjelasan singkat (1-2 kalimat) yang dipersonalisasi menyebutkan nama anak dan alasan mengapa makanan ini cocok.
-
-WAJIB BALAS HANYA DALAM FORMAT JSON BERIKUT (tanpa markdown code block, tanpa teks lain, langsung JSON objek):
-{
-  "foods": [
-    {
-      "name": "Nama makanan/bahan pangan",
-      "origin": "Komoditas/daerah penghasil spesifik di provinsi tersebut",
-      "why": "Alasan kecocokan untuk anak ini"
-    }
-  ]
-}`;
-
-        const userPrompt = `Berikan rekomendasi makanan lokal untuk anak berikut:
-- Nama Anak: ${activeChild.name}
-- Usia: ${activeChild.age} bulan
-- Provinsi (Lokasi): ${location.province}
-- Status Stunting: ${activeChild.status_stunting}
-- Status Anemia: ${activeChild.status_anemia}
-- Catatan Kesehatan / Alergi: ${healthNotes || 'Tidak ada'}
-- Suasana Hati / Mood: ${activeMood === 'frustrasi' ? 'Rewel / Frustrasi' : activeMood}
-
-Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
-
-        const response = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${localApiKey}`
-          },
-          body: JSON.stringify({
-            model: 'deepseek-chat',
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ],
-            temperature: 0.4
-          })
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP Error ${response.status}`);
-        }
-
-        const data = await response.json();
-        let content = data.choices[0].message.content.trim();
-        
-        // Clean markdown blocks
-        if (content.startsWith('```json')) content = content.substring(7);
-        if (content.endsWith('```')) content = content.substring(0, content.length - 3);
-        content = content.trim();
-
-        const parsed = JSON.parse(content);
-        if (parsed.foods) {
-          setRecommendations(parsed.foods);
-        } else {
-          throw new Error("Format JSON tidak valid");
-        }
-      } catch (err) {
-        console.error("DeepSeek local API failed, falling back to server API...", err);
-        // Fallback to server API call
-        await fetchServerRecommendations(activeChild, activeMood);
-      } finally {
-        setLoading(false);
-      }
-    } else {
-      // Skenario B: Gunakan Server API (Gemini/Groq)
-      await fetchServerRecommendations(activeChild, activeMood);
-      setLoading(false);
-    }
-  };
-
-  const fetchServerRecommendations = async (child, activeMood) => {
     try {
-      const res = await api('/food-recommendations', {
+      const response = await fetch('/api/food-recommendations', {
         method: 'POST',
+        signal: controller.signal,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
         body: JSON.stringify({
-          nama_anak: child.name,
-          usia_bulan: child.age,
+          pemeriksaan_id: activeChild.screeningId ?? null,
+          usia_bulan: activeChild.age,
+          jenis_kelamin: activeChild.gender,
           provinsi: location.province,
-          status_stunting: child.status_stunting,
-          status_anemia: child.status_anemia,
+          kabupaten_kota: city,
           alergi: healthNotes,
-          mood: activeMood
-        })
+          kondisi_anak: conditionNotes,
+        }),
       });
-
-      if (res.success && res.result && res.result.foods) {
-        setRecommendations(res.result.foods);
-      } else if (res.result && res.result.foods) {
-        // Fallback result contained inside response
-        setRecommendations(res.result.foods);
-        if (res.message) {
-          setError(res.message);
-        }
-      } else {
-        throw new Error("Gagal memperoleh data rekomendasi");
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok || !data.success) {
+        setError(Object.values(data.errors || {}).flat()[0] || data.message || 'Rekomendasi gagal dimuat.');
+        return;
       }
-    } catch (err) {
-      setError("AI Server tidak dapat dihubungi. Menampilkan rekomendasi lokal offline.");
-      // Skenario C: Fallback Offline/Statis Lokal
-      const localFallback = getLocalFallback(child, activeMood);
-      setRecommendations(localFallback.foods);
+      const saved = { ...location, city };
+      localStorage.setItem('gn_location', JSON.stringify(saved));
+      setRecommendations(data.result.foods);
+    } catch {
+      if (controller.signal.aborted) return;
+      setError('Layanan rekomendasi tidak dapat dihubungi. Coba lagi.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
-
-  const getLocalFallback = (child, activeMood) => {
-    const foods = [];
-    const hasFish = !(healthNotes.toLowerCase().includes('ikan') || healthNotes.toLowerCase().includes('udang') || healthNotes.toLowerCase().includes('seafood'));
-    const hasEgg = !healthNotes.toLowerCase().includes('telur');
-    const hasNut = !healthNotes.toLowerCase().includes('kacang');
-
-    if (location.province.toLowerCase().includes('jawa')) {
-      if (hasEgg && hasFish) {
-        foods.push({
-          name: 'Nasi Tim Ikan Kembung Halus',
-          origin: 'Perikanan lokal Jawa Barat / Pantai Utara Jawa',
-          why: `Sangat sesuai untuk ${child.name} karena kaya akan protein hewani dan asam lemak esensial guna mencegah dampak stunting.`
-        });
-      }
-      if (hasNut) {
-        foods.push({
-          name: 'Bubur Kacang Hijau Santan Segar',
-          origin: 'Pertanian rakyat Jawa Tengah',
-          why: `Memberikan asupan mineral Seng (Zinc) dan zat besi nabati yang optimal untuk metabolisme tubuh ${child.name}.`
-        });
-      }
-      foods.push({
-        name: 'Sop Labu Siam & Wortel Cincang',
-        origin: 'Hasil bumi perkebunan Lembang / Dieng',
-        why: `Teksturnya yang lembut serta kandungan vitamin A-nya baik untuk mendukung nafsu makan ${child.name} yang sedang rewel.`
-      });
-    } else {
-      if (hasFish) {
-        foods.push({
-          name: 'Bubur Sagu Ikan Tuna Halus',
-          origin: 'Komoditas laut pesisir timur Indonesia',
-          why: `Mengandung zat besi heme yang sangat tinggi untuk mengatasi lesu akibat anemia pada ${child.name}.`
-        });
-      }
-      foods.push({
-        name: 'Sayur Daun Kelor & Ubi Jalar Rebus Lumat',
-        origin: 'Pangan pekarangan lokal daerah luar Jawa',
-        why: `Kombinasi zat besi nabati dari kelor dan energi dari ubi jalar membantu mencukupi kebutuhan hizi harian ${child.name}.`
-      });
-    }
-    return { foods };
   };
 
   const provincesList = Object.values(window.GIZIKU_PROVINCES || {});
-  const activeChild = children.find(c => c.id === activeChildId);
 
   // Render Pintu Gerbang Lokasi (Location Gate)
   if (!location) {
@@ -407,7 +252,7 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
           </div>
           <h2 className="text-xl md:text-2xl font-extrabold text-nura-foreground tracking-tight">Gerbang Deteksi Lokasi</h2>
           <p className="text-xs text-nura-muted-foreground max-w-md mx-auto leading-relaxed font-semibold">
-            Gizi Nusantara merekomendasikan komoditas pertanian & perikanan khas lokal. Mohon izinkan akses lokasi Anda agar AI dapat mendeteksi nama provinsi Anda secara otomatis.
+            Gizi Nusantara merekomendasikan komoditas pertanian & perikanan khas lokal. Pilih provinsi secara manual atau gunakan GPS untuk mendeteksi provinsi Anda.
           </p>
         </div>
 
@@ -445,6 +290,7 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
 
           <div className="flex gap-2">
             <select
+              aria-label="Provinsi"
               value={manualProvince}
               onChange={(e) => setManualProvince(e.target.value)}
               className="flex-1 h-[52px] px-4 bg-nura-muted border border-nura-foreground/10 focus:border-nura-blue focus:bg-white focus:outline-none rounded-xl text-xs text-nura-foreground font-semibold"
@@ -483,7 +329,7 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
           <div className="text-[10px] font-bold uppercase tracking-widest text-blue-200">Gizi Nusantara AI</div>
           <h2 className="text-2xl font-extrabold tracking-tight">Rekomendasi Makanan Khas Provinsi</h2>
           <p className="text-blue-100 text-xs font-medium max-w-2xl mt-1">
-            Menemukan makanan lokal padat gizi khas daerah Anda yang ramah alergi dan disesuaikan dengan kondisi stunting/anemia anak.
+            Ide menu dari bahan pangan daerah pilihan, disesuaikan dengan usia, hasil pemeriksaan anak, serta alergi atau pantangan yang dicatat.
           </p>
         </div>
 
@@ -494,7 +340,11 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
           </div>
           <button 
             onClick={() => {
+              gpsRequest.current++;
+              setDetectingGps(false);
               localStorage.removeItem('gn_location');
+              setManualProvince(location.province);
+              setCity('');
               setLocation(null);
             }}
             className="p-2.5 bg-white/10 hover:bg-white/20 rounded-xl border border-white/10 text-white text-[10px] font-bold uppercase"
@@ -540,8 +390,8 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
                     <input 
                       type="number"
                       required
-                      min="1"
-                      max="120"
+                      min="6"
+                      max="155"
                       value={newChild.age}
                       onChange={(e) => setNewChild(prev => ({ ...prev, age: e.target.value }))}
                       placeholder="Usia (bulan)..."
@@ -556,30 +406,11 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
                       <option value="P">Perempuan</option>
                     </select>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={newChild.status_stunting}
-                      onChange={(e) => setNewChild(prev => ({ ...prev, status_stunting: e.target.value }))}
-                      className="h-[40px] px-3 bg-white border border-nura-foreground/10 focus:border-nura-blue focus:outline-none rounded-lg text-xs font-semibold text-nura-foreground"
-                    >
-                      <option value="Normal">Status: Normal</option>
-                      <option value="Stunting">Status: Stunting</option>
-                    </select>
-                    <select
-                      value={newChild.status_anemia}
-                      onChange={(e) => setNewChild(prev => ({ ...prev, status_anemia: e.target.value }))}
-                      className="h-[40px] px-3 bg-white border border-nura-foreground/10 focus:border-nura-blue focus:outline-none rounded-lg text-xs font-semibold text-nura-foreground"
-                    >
-                      <option value="Normal">Anemia: Normal</option>
-                      <option value="Anemia Ringan">Anemia Ringan</option>
-                      <option value="Anemia Berat">Anemia Berat</option>
-                    </select>
-                  </div>
                   <input 
                     type="text"
                     value={newChild.healthNotes}
                     onChange={(e) => setNewChild(prev => ({ ...prev, healthNotes: e.target.value }))}
-                    placeholder="Alergi/riwayat kesehatan (koma)..."
+                    placeholder="Alergi atau pantangan bahan..."
                     className="w-full h-[40px] px-3 bg-white border border-nura-foreground/10 focus:border-nura-blue focus:outline-none rounded-lg text-xs font-semibold text-nura-foreground"
                   />
                 </div>
@@ -622,22 +453,6 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
                       </div>
                     </div>
 
-                    <div className="flex gap-1 shrink-0">
-                      <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${
-                        c.status_stunting === 'Normal' ? 'bg-[#dcfce7] text-[#16a34a]' : 'bg-[#fee2e2] text-[#e53e3e]'
-                      }`}>
-                        {c.status_stunting === 'Normal' ? 'Normal' : 'Stunting'}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${
-                        c.status_anemia === 'Normal' 
-                          ? 'bg-[#dcfce7] text-[#16a34a]' 
-                          : c.status_anemia === 'Anemia Ringan' 
-                          ? 'bg-[#fef9c3] text-[#ca8a04]' 
-                          : 'bg-[#fee2e2] text-[#e53e3e]'
-                      }`}>
-                        {c.status_anemia}
-                      </span>
-                    </div>
                   </div>
                 );
               })}
@@ -649,7 +464,7 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
             </div>
           </div>
 
-          {/* Health Notes & Mood Selection */}
+          {/* Alergi dan lokasi */}
           {activeChild && (
             <div className="bg-white border border-nura-foreground/10 rounded-2xl p-5 space-y-4 shadow-none">
               <div>
@@ -660,70 +475,53 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
               </div>
 
               <div className="space-y-3.5">
+                <div className="space-y-2 rounded-xl bg-blue-50 p-3 text-xs text-slate-700">
+                  <p className="font-bold">Kondisi dari pemeriksaan tersimpan</p>
+                  {activeChild.screeningId ? <>
+                    <p>Pemeriksaan terbaru untuk nama ini: #{activeChild.screeningId}
+                      {activeChild.examinedAt && ` · ${new Date(activeChild.examinedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`}
+                    </p>
+                    <p>Pertumbuhan: {activeChild.report?.growth?.status ?? 'Belum dinilai'}</p>
+                    <p>Anemia: {activeChild.report?.anemia ?? 'Belum dinilai'}</p>
+                    <p>Jawaban kuesioner dan temuan foto pada pemeriksaan ini ikut digunakan untuk menyesuaikan menu.</p>
+                  </> : <p>Belum terhubung ke hasil pemeriksaan. Ide menu menggunakan usia, catatan kondisi, dan pantangan yang Anda isi.</p>}
+                </div>
+                {['urgent', 'today'].includes(activeChild.report?.referral?.level) && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-bold">{activeChild.report.referral.action}</p>
+                  <p>{activeChild.report.referral.timing}</p>
+                </div>}
+                <label className="block text-sm font-semibold">Catatan kondisi anak saat ini (opsional)
+                  <textarea value={conditionNotes} maxLength={2000} disabled={loading}
+                    onChange={event => updateNotes('condition', event.target.value)}
+                    className="mt-1 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2"
+                    placeholder="Contoh: sulit makan, lebih mudah menerima makanan lembut, atau arahan dokter" />
+                </label>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-nura-muted-foreground mb-1.5">
-                    Riwayat Alergi / Kondisi Khusus
+                    Alergi atau pantangan bahan
                   </label>
                   <input 
                     type="text"
+                    disabled={loading}
+                    maxLength={255}
                     value={healthNotes}
-                    onChange={(e) => setHealthNotes(e.target.value)}
-                    placeholder="mis: alergi telur, tidak suka sayuran pahit, asma"
+                    onChange={(e) => updateNotes('allergies', e.target.value)}
+                    placeholder="Contoh: telur, kacang tanah"
                     className="w-full h-[48px] px-3.5 py-2.5 text-xs bg-nura-muted border border-transparent focus:border-nura-blue focus:bg-white focus:outline-none rounded-xl text-nura-foreground font-semibold"
                   />
                   <span className="text-[9px] text-nura-muted-foreground mt-1 block leading-relaxed font-semibold">
-                    *AI akan menghindari bahan-bahan pemicu alergi yang Anda sebutkan di atas.
+                    Periksa kembali komposisi bahan dan label alergen sebelum menyiapkan makanan.
                   </span>
                 </div>
 
-                <div className="border-t border-slate-100 pt-3">
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-nura-muted-foreground mb-2">
-                    Tandai Suasana Hati (Mood) Anak
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'senang', label: 'Senang', icon: <Smile className="w-4 h-4" />, color: 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100' },
-                      { id: 'netral', label: 'Netral', icon: <Meh className="w-4 h-4" />, color: 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100' },
-                      { id: 'frustrasi', label: 'Rewel / Frustrasi', icon: <Frown className="w-4 h-4" />, color: 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100 animate-pulse' }
-                    ].map(m => {
-                      const isSelected = mood === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => handleMoodSelect(m.id)}
-                          className={`p-2.5 border rounded-xl flex flex-col items-center justify-center gap-1.5 font-extrabold text-[10px] transition-all duration-200 ${
-                            isSelected 
-                              ? `${m.color} ring-2 ring-offset-1 ring-nura-blue scale-[1.03] shadow-sm` 
-                              : 'bg-white border-nura-foreground/10 text-nura-muted-foreground hover:bg-nura-muted'
-                          }`}
-                        >
-                          {m.icon}
-                          <span>{m.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2 select-none">
-                    <input 
-                      type="checkbox"
-                      id="server-ai-check"
-                      checked={useServerAI}
-                      onChange={(e) => setUseServerAI(e.target.checked)}
-                      className="w-4 h-4 rounded text-nura-blue focus:ring-nura-blue"
-                    />
-                    <label htmlFor="server-ai-check" className="text-[10px] font-bold text-nura-muted-foreground uppercase cursor-pointer">
-                      Gunakan AI Server (Gemini/Groq)
-                    </label>
-                  </div>
-                </div>
-
+                <label className="block text-sm font-semibold">Kabupaten atau kota (opsional)
+                  <input value={city} maxLength={100} onChange={event => { setCity(event.target.value); setRecommendations([]); }} disabled={loading}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="Contoh: Bandung" />
+                </label>
+                {(activeChild.age < 6 || activeChild.age > 155) && <p>Ide makanan tersedia untuk usia 6–155 bulan.</p>}
                 <button 
                   onClick={() => fetchRecommendations()}
-                  disabled={loading}
+                  disabled={loading || activeChild.age < 6 || activeChild.age > 155}
                   className="w-full h-[48px] bg-nura-blue hover:opacity-90 active:scale-[0.98] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-nura-blue/10 mt-2"
                 >
                   {loading ? (
@@ -750,17 +548,12 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
             <div className="space-y-5">
               <div className="flex items-center justify-between border-b border-nura-muted pb-3.5">
                 <div>
-                  <h3 className="text-sm font-extrabold text-nura-foreground">Menu Gizi Rekomendasi AI</h3>
+                  <h3 className="text-sm font-extrabold text-nura-foreground">Ide makanan lokal</h3>
                   <p className="text-[10px] text-nura-muted-foreground font-medium mt-0.5">
-                    Hasil personalisasi berdasarkan data tubuh & hasil bumi daerah
+                    Berdasarkan hasil pemeriksaan yang dipilih, catatan kondisi, usia, provinsi, dan pantangan.
                   </p>
                 </div>
 
-                {recommendations.length > 0 && (
-                  <span className="px-2.5 py-1 bg-nura-accent border border-nura-blue/15 text-nura-blue rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5" /> Personalisasi Aktif
-                  </span>
-                )}
               </div>
 
               {loading ? (
@@ -803,12 +596,17 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
 
                         <div className="flex items-center gap-1.5 text-[9px] text-nura-teal font-extrabold mt-1.5">
                           <MapPin className="w-3 h-3" />
-                          <span>Asal Bumi: {food.origin}</span>
+                          <span>Wilayah pilihan: {food.origin}</span>
                         </div>
 
                         <div className="border-t border-slate-50 pt-2.5 mt-2.5 text-[11px] text-nura-muted-foreground leading-relaxed font-medium">
                           {food.why}
                         </div>
+                        <dl className="mt-3 space-y-2 text-xs text-slate-700">
+                          <div><dt className="font-bold">Bahan</dt><dd>{food.ingredients.join(', ')}</dd></div>
+                          <div><dt className="font-bold">Cara mengolah</dt><dd>{food.preparation}</dd></div>
+                          <div><dt className="font-bold">Tekstur sesuai usia</dt><dd>{food.texture}</dd></div>
+                        </dl>
                       </div>
                     </div>
                   ))}
@@ -821,7 +619,7 @@ Ingat, kembalikan JSON yang valid sesuai struktur yang diminta.`;
                   <div className="space-y-1">
                     <h4 className="text-xs font-extrabold text-nura-foreground">Siap Memberi Rekomendasi</h4>
                     <p className="text-[10px] font-semibold max-w-sm mx-auto leading-relaxed text-nura-muted-foreground/80">
-                      Silakan pilih profil anak di panel kiri, tentukan mood anak ke **"Rewel / Frustrasi"** atau klik tombol **"Dapatkan Rekomendasi"** untuk membuat rancangan menu AI.
+                      Pilih anak dan provinsi, periksa kondisi anak serta pantangannya, lalu pilih Dapatkan Rekomendasi Makanan.
                     </p>
                   </div>
                 </div>

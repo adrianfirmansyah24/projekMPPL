@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Verifikasi Kode Reset — talentgroup.id')
+@section('title', 'Verifikasi Kode Reset — NURA')
 
 @section('content')
 
