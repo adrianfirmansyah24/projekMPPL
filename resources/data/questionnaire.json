@@ -1,0 +1,507 @@
+{
+  "version": "nura-3",
+  "options": {
+    "sering": "Ya, sering",
+    "kadang": "Kadang-kadang",
+    "jarang": "Jarang / Tidak"
+  },
+  "groups": [
+    {
+      "key": "balita",
+      "label": "Balita (1–3 tahun)",
+      "min": 12,
+      "max": 47,
+      "questions": [
+        {
+          "key": "makan_utama",
+          "text": "Dalam 24 jam terakhir, berapa kali anak makan utama?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu": "1 kali",
+            "dua": "2 kali",
+            "tiga": "3 kali",
+            "empat_plus": "4 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "protein_hewani",
+          "text": "Dalam 24 jam terakhir, apakah anak makan telur, ikan, daging, atau sumber protein hewani lain?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_frekuensi",
+          "text": "Dalam 24 jam terakhir, berapa kali anak BAB?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu_dua": "1–2 kali",
+            "tiga_plus": "3 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_cair",
+          "text": "Apakah tinja anak menjadi lebih cair dan lebih sering dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_darah",
+          "text": "Apakah terlihat darah pada tinja anak?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "demam",
+          "text": "Apakah anak sedang demam menurut pengasuh atau hasil ukur?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "minum_berkurang",
+          "text": "Apakah anak minum atau menyusu lebih sedikit dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "tidak_bisa_minum",
+          "text": "Apakah anak tidak bisa minum atau menyusu karena tidak mampu mengisap atau menelan?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "muntah_semua",
+          "text": "Apakah setiap makanan atau minuman yang masuk selalu dimuntahkan kembali?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "kejang",
+          "text": "Apakah anak mengalami kejang saat ini atau selama sakit kali ini?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "sulit_dibangunkan",
+          "text": "Apakah anak sulit dibangunkan, tidak merespons seperti biasanya, atau tidak sadar?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "tantrum",
+          "text": "Apakah anak Anda sering mengalami tantrum hebat atau rewel berlebihan?",
+          "optional": false
+        },
+        {
+          "key": "regresi",
+          "text": "Apakah anak Anda menunjukkan tanda kemunduran perilaku (seperti mengompol lagi atau mogok bicara)?",
+          "optional": false
+        },
+        {
+          "key": "isap_jempol",
+          "text": "Apakah anak Anda memiliki kebiasaan mengisap jempol, menggigit kuku, atau membenturkan kepala?",
+          "optional": false
+        },
+        {
+          "key": "separation",
+          "text": "Apakah anak Anda sulit ditenangkan saat berpisah dari orang tua atau pengasuh?",
+          "optional": false
+        },
+        {
+          "key": "sleep_dist",
+          "text": "Apakah pola tidur anak Anda tidak teratur (sering terbangun malam atau sulit tidur)?",
+          "optional": false
+        },
+        {
+          "key": "eating_issue",
+          "text": "Apakah anak Anda menolak makan secara tidak biasa (GTM berlebihan/pilih-pilih makanan ekstrem)?",
+          "optional": false
+        },
+        {
+          "key": "catatan_orang_tua",
+          "text": "Catatan tambahan orang tua mengenai kondisi perilaku atau kebiasaan balita Anda (opsional):",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "prasekolah",
+      "label": "Prasekolah (4–6 tahun)",
+      "min": 48,
+      "max": 83,
+      "questions": [
+        {
+          "key": "makan_utama",
+          "text": "Dalam 24 jam terakhir, berapa kali anak makan utama?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu": "1 kali",
+            "dua": "2 kali",
+            "tiga": "3 kali",
+            "empat_plus": "4 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "protein_hewani",
+          "text": "Dalam 24 jam terakhir, apakah anak makan telur, ikan, daging, atau sumber protein hewani lain?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_frekuensi",
+          "text": "Dalam 24 jam terakhir, berapa kali anak BAB?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu_dua": "1–2 kali",
+            "tiga_plus": "3 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_cair",
+          "text": "Apakah tinja anak menjadi lebih cair dan lebih sering dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_darah",
+          "text": "Apakah terlihat darah pada tinja anak?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "demam",
+          "text": "Apakah anak sedang demam menurut pengasuh atau hasil ukur?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "minum_berkurang",
+          "text": "Apakah anak minum atau menyusu lebih sedikit dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "tidak_bisa_minum",
+          "text": "Apakah anak tidak bisa minum atau menyusu karena tidak mampu mengisap atau menelan?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "muntah_semua",
+          "text": "Apakah setiap makanan atau minuman yang masuk selalu dimuntahkan kembali?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "kejang",
+          "text": "Apakah anak mengalami kejang saat ini atau selama sakit kali ini?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "sulit_dibangunkan",
+          "text": "Apakah anak sulit dibangunkan, tidak merespons seperti biasanya, atau tidak sadar?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "fear",
+          "text": "Apakah anak Anda sering mengeluh takut berlebihan (misal takut gelap, sendiri, atau monster)?",
+          "optional": false
+        },
+        {
+          "key": "social_withdraw",
+          "text": "Apakah anak Anda sering menarik diri dari interaksi keluarga atau menolak bermain dengan teman sebaya?",
+          "optional": false
+        },
+        {
+          "key": "nightmare",
+          "text": "Apakah anak Anda sering mengalami mimpi buruk berulang secara intens pada malam hari?",
+          "optional": false
+        },
+        {
+          "key": "nail_biting",
+          "text": "Apakah anak Anda memiliki kebiasaan menggigit kuku atau mengorek kulit saat merasa cemas?",
+          "optional": false
+        },
+        {
+          "key": "separation_anxiety",
+          "text": "Apakah anak Anda tampak cemas, panik, atau menangis berlebihan saat ditinggal sebentar oleh orang tua?",
+          "optional": false
+        },
+        {
+          "key": "somatic",
+          "text": "Apakah anak Anda sering mengeluh sakit perut atau pusing tanpa adanya sebab medis yang jelas?",
+          "optional": false
+        },
+        {
+          "key": "catatan_orang_tua",
+          "text": "Catatan tambahan orang tua mengenai kondisi perilaku atau kebiasaan anak prasekolah Anda (opsional):",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "sekolah",
+      "label": "Anak sekolah (7–12 tahun)",
+      "min": 84,
+      "max": 155,
+      "questions": [
+        {
+          "key": "makan_utama",
+          "text": "Dalam 24 jam terakhir, berapa kali anak makan utama?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu": "1 kali",
+            "dua": "2 kali",
+            "tiga": "3 kali",
+            "empat_plus": "4 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "protein_hewani",
+          "text": "Dalam 24 jam terakhir, apakah anak makan telur, ikan, daging, atau sumber protein hewani lain?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_frekuensi",
+          "text": "Dalam 24 jam terakhir, berapa kali anak BAB?",
+          "optional": false,
+          "options": {
+            "nol": "0 kali",
+            "satu_dua": "1–2 kali",
+            "tiga_plus": "3 kali atau lebih",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_cair",
+          "text": "Apakah tinja anak menjadi lebih cair dan lebih sering dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "bab_darah",
+          "text": "Apakah terlihat darah pada tinja anak?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "demam",
+          "text": "Apakah anak sedang demam menurut pengasuh atau hasil ukur?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "minum_berkurang",
+          "text": "Apakah anak minum atau menyusu lebih sedikit dari biasanya?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          }
+        },
+        {
+          "key": "tidak_bisa_minum",
+          "text": "Apakah anak tidak bisa minum atau menyusu karena tidak mampu mengisap atau menelan?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "muntah_semua",
+          "text": "Apakah setiap makanan atau minuman yang masuk selalu dimuntahkan kembali?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "kejang",
+          "text": "Apakah anak mengalami kejang saat ini atau selama sakit kali ini?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "sulit_dibangunkan",
+          "text": "Apakah anak sulit dibangunkan, tidak merespons seperti biasanya, atau tidak sadar?",
+          "optional": false,
+          "options": {
+            "ya": "Ya",
+            "tidak": "Tidak",
+            "tidak_tahu": "Tidak tahu"
+          },
+          "danger": true
+        },
+        {
+          "key": "school_issue",
+          "text": "Apakah anak Anda menunjukkan penurunan performa belajar atau menolak bersekolah secara tiba-tiba?",
+          "optional": false
+        },
+        {
+          "key": "irritability",
+          "text": "Apakah anak Anda tampak mudah tersinggung, lekas marah, atau bertindak agresif/membangkang?",
+          "optional": false
+        },
+        {
+          "key": "academic_stress",
+          "text": "Apakah anak Anda sering cemas atau takut berlebihan mengenai nilai sekolah, ujian, atau pertemanan?",
+          "optional": false
+        },
+        {
+          "key": "nervous_habit",
+          "text": "Apakah anak Anda memiliki kebiasaan menggigit kuku, melamun berlebihan, atau memutar-mutar rambut saat tegang?",
+          "optional": false
+        },
+        {
+          "key": "fatigue",
+          "text": "Apakah anak Anda sering mengeluh lelah, lesu, atau terlihat tidak bersemangat untuk bermain?",
+          "optional": false
+        },
+        {
+          "key": "insomnia",
+          "text": "Apakah anak Anda mengalami kesulitan tidur, sering begadang, atau mengantuk berlebihan di siang hari?",
+          "optional": false
+        },
+        {
+          "key": "catatan_orang_tua",
+          "text": "Catatan tambahan orang tua mengenai kondisi perilaku atau kebiasaan anak sekolah Anda (opsional):",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "WHO IMCI — General danger signs (2 bulan sampai 5 tahun)",
+      "url": "https://cdn.who.int/media/docs/default-source/mca-documents/child/imci-integrated-management-of-childhood-illness/imci-in-service-training/imci-in_servicetraining_module_01.pdf"
+    },
+    {
+      "title": "Kemenkes — Diare pada Anak",
+      "url": "https://keslan.kemkes.go.id/view_artikel/3028/diare-pada-anak"
+    },
+    {
+      "title": "WHO — Infant and young child feeding",
+      "url": "https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding"
+    }
+  ]
+}

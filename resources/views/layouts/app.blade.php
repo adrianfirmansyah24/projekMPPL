@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@yield('title', 'talentgroup.id')</title>
+    <title>@yield('title', 'NURA')</title>
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('assets/images/logo.png') }}">
@@ -379,10 +379,8 @@
         <!-- Logo Branding Header -->
         <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
             <a href="{{ route('home') }}" class="flex items-center gap-3">
-                <img src="{{ asset('assets/images/logo.png') }}" class="w-9 h-9 object-contain" alt="Logo" style="filter: drop-shadow(0 0 6px rgba(6,182,212,0.4));">
                 <div class="flex flex-col line-height-1">
-                    <span class="text-sm font-extrabold text-white tracking-tight" style="background: linear-gradient(135deg, #fff, var(--php2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">talentgroup.id</span>
-                    <span class="text-[9px] uppercase tracking-[0.2em] text-[var(--cyan)] font-bold">Academy</span>
+                    <span class="text-sm font-extrabold text-white tracking-tight" style="background: linear-gradient(135deg, #fff, var(--php2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">NURA</span>
                 </div>
             </a>
             
@@ -497,17 +495,13 @@
         <footer style="background: var(--bg2); border-top: 1px solid var(--border); padding: 30px 0 20px; text-align: center; margin-top: auto;">
             <div class="max-w-[1260px] mx-auto px-6">
                 <a href="{{ route('home') }}" class="inline-flex items-center gap-3 text-decoration-none mb-4">
-                    <img src="{{ asset('assets/images/logo.png') }}" class="w-7 h-7 object-contain" alt="Logo">
                     <div class="text-left line-height-1">
-                        <span class="text-sm font-extrabold text-white">talentgroup.id</span><br>
-                        <span class="text-[8px] uppercase tracking-[0.2em] text-[var(--cyan)] font-bold">Academy</span>
+                        <span class="text-sm font-extrabold text-white">NURA</span><br>
                     </div>
                 </a>
-                <div class="credits" style="font-size: 11px; color: var(--text3); line-height: 1.8; margin-bottom: 16px;">
-                    <p>Powered by <span>talentgroup.id</span></p>
-                </div>
+
                 <p style="font-size: 10px; color: var(--text3); font-family: 'Fira Code', monospace; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.03);">
-                    &copy; {{ date('Y') }} talentgroup.id. All rights reserved.
+                    &copy; {{ date('Y') }} NURA. All rights reserved.
                 </p>
             </div>
         </footer>

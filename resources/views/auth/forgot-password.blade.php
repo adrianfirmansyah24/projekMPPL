@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Lupa Password — talentgroup.id')
+@section('title', 'Lupa Password — NURA')
 
 @section('content')
 

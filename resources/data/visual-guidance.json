@@ -1,0 +1,54 @@
+{
+  "version": "nura-visual-2",
+  "reviewed_at": "2026-11-25",
+  "sources": {
+    "anaemia": {
+      "title": "WHO — Anaemia",
+      "url": "https://www.who.int/news-room/fact-sheets/detail/anaemia",
+      "explanation": "Kepucatan pada selaput lendir dapat menyertai anemia. Penetapan anemia memerlukan pemeriksaan kadar hemoglobin dan penilaian tenaga kesehatan."
+    },
+    "eye": {
+      "title": "NHS — Red eye",
+      "url": "https://www.nhs.uk/symptoms/red-eye/",
+      "explanation": "Kemerahan mata mempunyai beragam penyebab. Pemeriksaan langsung diperlukan untuk membedakan penyebabnya. Sampaikan kepada petugas bila ada nyeri atau perubahan penglihatan."
+    },
+    "eyelid": {
+      "title": "Moorfields Eye Hospital — Infective conjunctivitis",
+      "url": "https://www.moorfields.nhs.uk/ae/patient-guides/infective-conjunctivitis",
+      "explanation": "Kelopak yang membengkak atau cairan lengket dapat menyertai peradangan di sekitar mata. Gejala tersebut perlu dinilai bersama keluhan dan pemeriksaan mata."
+    },
+    "skin": {
+      "title": "NHS — Rashes in babies and children",
+      "url": "https://www.nhs.uk/symptoms/rashes-babies-and-children/",
+      "explanation": "Kemerahan dan bercak kulit pada anak mempunyai banyak kemungkinan penyebab. Catat perubahan serta keluhan yang menyertai untuk diperiksa petugas."
+    },
+    "wound": {
+      "title": "NHS — Cuts and grazes",
+      "url": "https://www.nhs.uk/conditions/cuts-and-grazes/",
+      "explanation": "Luka pada kulit perlu dinilai menurut kedalaman, kebersihan, dan perdarahannya. Foto tidak memperlihatkan seluruh keadaan luka."
+    },
+    "swelling": {
+      "title": "NHS — Rashes in babies and children",
+      "url": "https://www.nhs.uk/symptoms/rashes-babies-and-children/",
+      "explanation": "Pembengkakan perlu dinilai bersama keluhan lain. Jika bibir atau lidah tiba-tiba membengkak disertai sulit bernapas atau menelan, segera cari pertolongan medis."
+    }
+  },
+  "mapping": {
+    "mata": {
+      "konjungtiva_pucat": "anaemia",
+      "kemerahan": "eye",
+      "bengkak": "eyelid",
+      "cairan": "eyelid"
+    },
+    "kulit": {
+      "kemerahan": "skin",
+      "bercak": "skin",
+      "luka": "wound"
+    },
+    "wajah": {
+      "bengkak": "swelling",
+      "kemerahan": "skin",
+      "bercak": "skin"
+    }
+  }
+}

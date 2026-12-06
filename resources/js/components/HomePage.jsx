@@ -195,7 +195,7 @@ export default function HomePage({ history = [], onTabChange, provinces = {}, is
           <div className="space-y-2 max-w-2xl text-center md:text-left">
             <h3 className="text-base font-extrabold tracking-tight">Lakukan Skrining Kesehatan Mandiri & Konsultasi Gizi AI</h3>
             <p className="text-xs text-blue-50/90 leading-relaxed font-semibold">
-              Gunakan kamera perangkat Anda untuk mendeteksi anemia anak melalui visual kuku/mata, periksa stunting dengan indeks antropometri, dan peroleh rekomendasi makanan lokal pencegah gizi buruk dari AI.
+              Catat pengukuran pertumbuhan balita, isi kuesioner sesuai usia, dan simpan laporan pemeriksaan.
             </p>
           </div>
           <button 
@@ -219,9 +219,9 @@ export default function HomePage({ history = [], onTabChange, provinces = {}, is
             >
               <div className="space-y-2">
                 <span className="text-xl">📸</span>
-                <h4 className="text-xs font-black text-nura-foreground">Skrining Stunting & Anemia</h4>
+                <h4 className="text-xs font-black text-nura-foreground">Skrining balita</h4>
                 <p className="text-[10px] text-nura-muted-foreground font-semibold leading-relaxed">
-                  Deteksi kepucatan konjungtiva mata, kuku, dan antropometri pertumbuhan anak.
+                  Catat pertumbuhan dan ambil foto kulit, mata, atau wajah untuk mencatat tanda fisik yang terlihat.
                 </p>
               </div>
               <span className="text-[10px] text-nura-blue font-extrabold flex items-center gap-1">Buka Skrining ➔</span>
@@ -233,12 +233,12 @@ export default function HomePage({ history = [], onTabChange, provinces = {}, is
             >
               <div className="space-y-2">
                 <span className="text-xl">🧠</span>
-                <h4 className="text-xs font-black text-nura-foreground">Skrining Kesehatan Mental</h4>
+                <h4 className="text-xs font-black text-nura-foreground">Kuesioner perilaku anak</h4>
                 <p className="text-[10px] text-nura-muted-foreground font-semibold leading-relaxed">
-                  Deteksi dini stres, kecemasan, insomnia, dan perilaku psikologis anak.
+                  Catat kebiasaan yang dilaporkan dan lihat saran tindak lanjut.
                 </p>
               </div>
-              <span className="text-[10px] text-nura-blue font-extrabold flex items-center gap-1">Buka Skrining Mental ➔</span>
+              <span className="text-[10px] text-nura-blue font-extrabold flex items-center gap-1">Buka kuesioner ➔</span>
             </div>
 
             <div 

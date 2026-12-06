@@ -49,7 +49,7 @@
     <div class="cyber-card p-6" style="border-color: var(--border); background: rgba(0,0,0,0.2);">
         <h3 class="text-sm font-bold text-white mb-2 font-mono"><i class="fas fa-info-circle text-[var(--cyan)]"></i> System Notice</h3>
         <p class="text-xs text-[var(--text2)] leading-relaxed">
-            Selamat datang di talentgroup.id Academy. Sesi login Anda aman dan terenkripsi menggunakan sistem OTP email. Jika Anda ingin keluar, silakan gunakan tombol Power di pojok kiri bawah.
+            Selamat datang di NURA. Sesi login Anda aman dan terenkripsi menggunakan sistem OTP email. Jika Anda ingin keluar, silakan gunakan tombol Power di pojok kiri bawah.
         </p>
     </div>
 </div>

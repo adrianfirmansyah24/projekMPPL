@@ -3,8 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\ProvinceStuntingData;
+use App\Services\SpreadsheetReader;
 use Illuminate\Console\Command;
-use ZipArchive;
+use Illuminate\Validation\ValidationException;
 
 class ImportStuntingData extends Command
 {
@@ -25,7 +26,7 @@ class ImportStuntingData extends Command
         'gorontalo' => 'GO', 'sulawesi tengah' => 'ST', 'sulawesi barat' => 'SR', 'sulawesi selatan' => 'SN',
         'sulawesi tenggara' => 'SG', 'maluku' => 'MA', 'maluku utara' => 'MU', 'papua barat' => 'PB',
         'papua barat daya' => 'PBD', 'papua pegunungan' => 'PG', 'papua selatan' => 'PS',
-        'papua tengah' => 'PT', 'papua' => 'PA'
+        'papua tengah' => 'PT', 'papua' => 'PA',
     ];
 
     public function handle(): int
@@ -36,9 +37,10 @@ class ImportStuntingData extends Command
         [$count, $skipped] = self::importFrom($file, $year);
 
         $this->info("Import selesai: {$count} provinsi diperbarui (tahun {$year}).");
-        if (!empty($skipped)) {
-            $this->warn('Dilewati (kode tidak dikenal): ' . implode(', ', $skipped));
+        if (! empty($skipped)) {
+            $this->warn('Dilewati (kode tidak dikenal): '.implode(', ', $skipped));
         }
+
         return $count > 0 ? self::SUCCESS : self::FAILURE;
     }
 
@@ -49,7 +51,7 @@ class ImportStuntingData extends Command
      */
     public static function importFrom(string $file, int $year = 2024): array
     {
-        if (!file_exists($file)) {
+        if (! file_exists($file)) {
             return [0, []];
         }
 
@@ -83,8 +85,8 @@ class ImportStuntingData extends Command
 
         $headerRow = $rows[$headerRowIndex];
         $colMap = [
-            'wilayah' => null, 'province_name' => 1, 'stunting_prevalence' => 3,
-            'status' => 4, 'faskes_access' => 5, 'urgency_priority' => 6,
+            'wilayah' => null, 'province_name' => null, 'stunting_prevalence' => null,
+            'status' => null, 'faskes_access' => null, 'urgency_priority' => null,
         ];
         foreach ($headerRow as $colIndex => $cellVal) {
             $val = strtolower(trim($cellVal));
@@ -116,15 +118,22 @@ class ImportStuntingData extends Command
             if (is_numeric(str_replace('%', '', $stunting))) {
                 $stunting = str_replace('%', '', $stunting);
             }
-            $stunting = $stunting === '' ? null : $stunting;
+            $stunting = in_array(strtolower($stunting), ['', 'belum tersedia', 'tidak tersedia', '-'], true) ? null : $stunting;
 
-            $status = trim($row[$colMap['status']] ?? '');
-            if ($status === '' && $stunting !== null && is_numeric($stunting)) {
-                $status = (float) $stunting > 19.8 ? 'Di atas rata-rata nasional' : 'Di bawah rata-rata nasional';
+            if ($stunting !== null) {
+                $stunting = str_replace(',', '.', $stunting);
+                if (! is_numeric($stunting) || (float) $stunting < 0 || (float) $stunting > 100) {
+                    throw ValidationException::withMessages(['file' => 'Prevalensi tidak valid pada baris '.($i + 1).'.']);
+                }
             }
 
-            $faskes = trim($row[$colMap['faskes_access']] ?? '') ?: 'Sedang.';
-            $urgency = trim($row[$colMap['urgency_priority']] ?? '') ?: 'Prioritas penanganan.';
+            $status = trim($row[$colMap['status'] ?? -1] ?? '');
+            if ($status === '' && $stunting !== null && is_numeric($stunting)) {
+                $status = 'Belum diisi';
+            }
+
+            $faskes = trim($row[$colMap['faskes_access'] ?? -1] ?? '') ?: 'Belum diisi';
+            $urgency = trim($row[$colMap['urgency_priority'] ?? -1] ?? '') ?: 'Belum diisi';
             $wilayah = trim($row[$colMap['wilayah'] ?? -1] ?? '') ?: null;
 
             $nameLower = strtolower($provName);
@@ -135,13 +144,14 @@ class ImportStuntingData extends Command
                     $matches[strlen($key)] = $val;
                 }
             }
-            if (!empty($matches)) {
+            if (! empty($matches)) {
                 krsort($matches);
                 $code = reset($matches);
             }
 
             if ($code === null) {
                 $skipped[] = $provName;
+
                 continue;
             }
 
@@ -151,7 +161,7 @@ class ImportStuntingData extends Command
                     'province_name' => $provName,
                     'wilayah' => $wilayah,
                     'stunting_prevalence' => $stunting,
-                    'status' => $status ?: 'Di atas rata-rata nasional',
+                    'status' => $status ?: 'Belum diisi',
                     'faskes_access' => $faskes,
                     'urgency_priority' => $urgency,
                     'data_year' => $year,
@@ -165,57 +175,6 @@ class ImportStuntingData extends Command
 
     public static function parseXlsx(string $file): array
     {
-        $zip = new ZipArchive();
-        $rows = [];
-        if ($zip->open($file) !== true) {
-            return $rows;
-        }
-
-        $sharedStrings = [];
-        $xmlStr = $zip->getFromName('xl/sharedStrings.xml');
-        if ($xmlStr !== false) {
-            $xml = simplexml_load_string($xmlStr);
-            foreach ($xml->si as $si) {
-                $sharedStrings[] = (string) ($si->t ?? $si->r->t ?? '');
-            }
-        }
-
-        $sheetStr = $zip->getFromName('xl/worksheets/sheet1.xml');
-        if ($sheetStr !== false) {
-            $xml = simplexml_load_string($sheetStr);
-            foreach ($xml->sheetData->row as $row) {
-                $rowData = [];
-                foreach ($row->c as $c) {
-                    $ref = (string) ($c['r'] ?? '');
-                    preg_match('/^[A-Z]+/i', $ref, $matches);
-                    $colLetter = $matches[0] ?? '';
-                    if ($colLetter === '') {
-                        continue;
-                    }
-                    $colIndex = 0;
-                    $len = strlen($colLetter);
-                    for ($k = 0; $k < $len; $k++) {
-                        $colIndex = $colIndex * 26 + (ord(strtoupper($colLetter[$k])) - 64);
-                    }
-                    $colIndex--;
-
-                    $val = trim((string) ($c->v ?? ''));
-                    if ((string) ($c['t'] ?? '') === 's') {
-                        $val = $sharedStrings[(int) $val] ?? $val;
-                    }
-                    $rowData[$colIndex] = $val;
-                }
-                if (!empty($rowData)) {
-                    $maxIndex = max(array_keys($rowData));
-                    for ($idx = 0; $idx <= $maxIndex; $idx++) {
-                        $rowData[$idx] ??= '';
-                    }
-                    ksort($rowData);
-                    $rows[] = array_values($rowData);
-                }
-            }
-        }
-        $zip->close();
-        return $rows;
+        return app(SpreadsheetReader::class)->read($file);
     }
 }
